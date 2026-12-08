@@ -49,6 +49,7 @@ cases), `<data_dir>/health.jsonl` (incident log),
 | `WATCHSKILL_FRAME_WIDTH` | int | `512` | Extracted frame width in pixels. Higher = sharper OCR, more tokens per frame if sent to a vision model. |
 | `WATCHSKILL_FRAME_CAP` | int | `100` | Hard cap on frames per analysis, regardless of duration. |
 | `WATCHSKILL_MAX_FPS` | float | `2.0` | Universal sampling-rate ceiling; even focused mode never samples denser than this. |
+| `WATCHSKILL_COVERAGE_MAX_GAP_SECONDS` | float | `20.0` | Longest stretch a scan may leave without a sampled frame. The window is cut into slices half this wide and each gets a frame, so fast-cut sections cannot spend the whole budget. Stretches the frame budget still cannot reach are listed in the report as coverage gaps, with the scene cuts inside them. `0` turns the guarantee off. |
 | `WATCHSKILL_PHASH_DISTANCE` | int | `6` | Max Hamming distance between perceptual hashes for two frames to count as near-duplicates (and be deduplicated). Lower = keep more similar frames. |
 | `WATCHSKILL_OCR_ENABLED` | bool | `true` | Run OCR on kept frames. Per-script recognition models (Arabic, Cyrillic, Korean, …) auto-download on first use. |
 
@@ -260,6 +261,19 @@ Run the REST API (FastAPI; OpenAPI spec at `/openapi.json`).
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. Non-loopback binds require `WATCHSKILL_API_BEARER_TOKEN`. |
 | `--port` | int | `8748` | Bind port. |
+
+### `watch-skill contact-sheet VIDEO`
+
+Time-labelled frame grids of an indexed video, one JPEG per sheet, written
+under `<data_dir>/frames/<video_id>/sheets/`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--start` | time | none | Range start. |
+| `--end` | time | none | Range end. |
+| `--columns` | int | `4` | Cells per row, 1–8. |
+| `--rows` | int | `4` | Rows per sheet, 1–8. |
+| `--json` | flag | off | Emit the sheet list (paths and timestamps) as JSON. |
 
 ### `watch-skill doctor`
 

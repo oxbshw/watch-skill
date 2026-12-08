@@ -355,6 +355,38 @@ def get_moment(video: str, timestamp: str, window: float = 10.0) -> list[Any]:
     return ["\n".join(lines), *_frame_images([f["frame_path"] for f in ctx.frames])]
 
 
+@mcp.tool(output_schema=None)
+def contact_sheet(
+    video: str, start: str = "", end: str = "", columns: int = 4, rows: int = 4
+) -> list[Any]:
+    """See a WHOLE indexed video (or a range) at a glance — use for "what
+    happens in this video?", to scan for a scene before calling get_moment,
+    or when a response's image cap hid most frames. Each returned image is a
+    grid of up to columns x rows frames, every cell labelled with its
+    timestamp; cite those times as evidence. `start`/`end` (SS, MM:SS, or
+    HH:MM:SS) narrow the range."""
+    from watch_skill.index.sheets import contact_sheets
+
+    try:
+        result = contact_sheets(
+            video, start=parse_time(start) if start else None,
+            end=parse_time(end) if end else None, columns=columns, rows=rows,
+        )
+    except WatchSkillError as exc:
+        return [_error_payload(exc)]
+    lines = [
+        f"# Contact sheets for {result.video_id}: {result.frame_count} frames, "
+        f"{len(result.sheets)} sheet(s) of {result.columns}x{result.rows}",
+        "Cells read left to right, top to bottom; each is labelled with its time.",
+    ]
+    lines += [
+        f"- sheet {i}: {format_time(s.timestamps[0])} -> {format_time(s.timestamps[-1])} "
+        f"({len(s.timestamps)} frames) `{s.path}`"
+        for i, s in enumerate(result.sheets, 1)
+    ]
+    return ["\n".join(lines), *_frame_images([str(s.path) for s in result.sheets])]
+
+
 @mcp.tool
 def search_videos(query: str) -> str:
     """Find something across EVERY video ever watched, when you don't know

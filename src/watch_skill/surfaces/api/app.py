@@ -436,6 +436,30 @@ def create_app() -> FastAPI:
             "frames": _frame_payload([f["frame_path"] for f in ctx.frames], inline_frames),
         }
 
+    @app.get("/v1/videos/{video}/contact-sheet", tags=["video"])
+    def contact_sheet(
+        video: str,
+        start: str | None = Query(default=None, description="SS, MM:SS, or HH:MM:SS."),
+        end: str | None = Query(default=None, description="SS, MM:SS, or HH:MM:SS."),
+        columns: int = Query(default=4, ge=1, le=8),
+        rows: int = Query(default=4, ge=1, le=8),
+        inline_frames: int = Query(default=0, ge=0, le=12),
+    ) -> dict[str, Any]:
+        """Time-labelled grids of an indexed video's frames."""
+        from watch_skill.index.sheets import contact_sheets
+
+        try:
+            result = contact_sheets(
+                video, start=parse_time(start) if start else None,
+                end=parse_time(end) if end else None, columns=columns, rows=rows,
+            )
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+        return {
+            **result.to_dict(),
+            "images": _frame_payload([str(s.path) for s in result.sheets], inline_frames),
+        }
+
     @app.get("/v1/search", tags=["video"])
     def search_videos(q: str = Query(min_length=1)) -> list[dict[str, Any]]:
         """Hybrid keyword + semantic search across every indexed video."""

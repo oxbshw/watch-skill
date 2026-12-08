@@ -13,7 +13,7 @@ from pathlib import Path
 from watch_skill.config import get_settings
 from watch_skill.errors import PerceptionError
 from watch_skill.perceive import budget as budget_mod
-from watch_skill.perceive import media, ocr, scenes
+from watch_skill.perceive import coverage, media, ocr, scenes
 from watch_skill.perceive.types import Frame, PerceptionResult, VideoMetadata
 
 _MIN_GAP_SECONDS = 0.5  # do not sample two candidates closer than this
@@ -81,17 +81,24 @@ def _extract_and_dedup(
     out_dir: Path,
     width: int,
     pinned_reasons: frozenset[str] = frozenset({"cue"}),
-) -> tuple[list[Frame], int]:
-    """Extract JPEGs, phash them, drop near-duplicates (pinned frames survive)."""
+) -> tuple[list[Frame], int, list[float]]:
+    """Extract JPEGs, phash them, drop near-duplicates (pinned frames survive).
+
+    Also returns every timestamp actually looked at -- kept or deduped -- so
+    coverage can tell a stretch that matched an earlier frame from one whose
+    extraction failed.
+    """
     threshold = get_settings().phash_distance
     kept: list[Frame] = []
     kept_hashes: list[str] = []
+    sampled: list[float] = []
     dropped = 0
     for ts, scene_id, reason in candidates:
         dest = out_dir / f"frame_{len(kept):04d}.jpg"
         extracted = media.extract_frame_at(video_path, ts, dest, width=width)
         if extracted is None:
             continue
+        sampled.append(ts)
         phash = scenes.compute_phash(extracted)
         is_pinned = reason in pinned_reasons
         if not is_pinned and any(
@@ -107,7 +114,7 @@ def _extract_and_dedup(
             )
         )
         kept_hashes.append(phash)
-    return kept, dropped
+    return kept, dropped, sampled
 
 
 def _run_ocr(frames: list[Frame], lang: str | None = None) -> None:
@@ -175,14 +182,19 @@ def perceive(
         candidates = _even_sample(sorted(candidates), detail_target)
     else:
         candidates = _uniform_fill(candidates, detail_target, lo, hi, scene_spans)
-        if candidates and any(r == "uniform" for _, _, r in candidates) and engine == "scene":
-            engine = "mixed"
+    max_gap = settings.coverage_max_gap_seconds
+    candidates = coverage.ensure_coverage(
+        candidates, detail_target, lo, hi, max_gap, cues,
+        lambda ts: _scene_for(ts, scene_spans),
+    )
+    if engine == "scene" and any(r in ("uniform", "coverage") for _, _, r in candidates):
+        engine = "mixed"
 
     merged = sorted(
         [*candidates, *[(t, _scene_for(t, scene_spans), "cue") for t in cues]]
     )
     out_dir.mkdir(parents=True, exist_ok=True)
-    frames, dropped = _extract_and_dedup(video_path, merged, out_dir, width)
+    frames, dropped, sampled = _extract_and_dedup(video_path, merged, out_dir, width)
     if do_ocr and frames:
         _run_ocr(frames, lang=ocr_lang)
 
@@ -197,6 +209,8 @@ def perceive(
         focused=focused,
         start_seconds=start_seconds,
         end_seconds=end_seconds,
+        coverage_max_gap_seconds=max_gap,
+        coverage_gaps=coverage.find_gaps(sampled, lo, hi, max_gap, scene_spans),
     )
 
 

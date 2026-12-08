@@ -1,6 +1,6 @@
 # MCP tool reference
 
-All 39 tools exposed by the `watch-skill` MCP server
+All 40 tools exposed by the `watch-skill` MCP server
 (`src/watch_skill/surfaces/mcp/server.py`), with parameters, defaults, and
 what comes back. Every tool has a REST twin — the mapping table is at the
 bottom.
@@ -100,6 +100,25 @@ Zoom into one specific moment of an indexed video ("what happens at
 | `window` | float | `10.0` | Seconds of context around the timestamp |
 
 Returns dense frames + transcript + OCR within the window.
+
+### `contact_sheet`
+
+See a whole indexed video, or a range of it, at a glance: scan for a scene
+before `get_moment`, or see every frame when the image cap would otherwise
+show twelve.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `video` | str | required | `video_id` or original source |
+| `start` | str | `""` | Range start; empty means the beginning |
+| `end` | str | `""` | Range end; empty means the end |
+| `columns` | int | `4` | Cells per row, 1–8 |
+| `rows` | int | `4` | Rows per sheet, 1–8 |
+
+Returns one grid image per `columns × rows` frames, in time order, every
+cell labelled `MM:SS.s`. A label is a valid `get_moment` timestamp as
+printed. A frame that cannot be read keeps its cell, marked `(unreadable)`.
+An empty range is an `index.no_frames` error, not an empty answer.
 
 ## Across the whole index
 
@@ -553,6 +572,7 @@ every tool for non-MCP agents:
 | `get_evidence` | `GET /v1/verify/{run_id}` |
 | `ask_video` | `POST /v1/answer` (full Answer payload; `POST /v1/ask` is raw retrieval) |
 | `get_moment` | `GET /v1/videos/{video}/moment` |
+| `contact_sheet` | `GET /v1/videos/{video}/contact-sheet` |
 | `search_videos` | `GET /v1/search?q=` |
 | `list_videos` | `GET /v1/videos` |
 | `capture` | `POST /v1/capture` |

@@ -46,6 +46,18 @@ resolves. Agents on MCP have a dedicated `get_moment` tool that takes an
 explicit timestamp and window; the CLI answers the same question through
 `ask`.
 
+## "What happens in this video?" See all of it at once
+
+```bash
+watch-skill contact-sheet <video_id>            # --start/--end for a range
+```
+
+Each sheet is one image holding up to sixteen frames, every cell labelled
+with its time (`MM:SS.s`). Read the sheets to scan the whole video or find
+the scene a question is about, then cite or zoom into a cell's time. MCP
+agents call `contact_sheet`; it returns the sheets as images, so a
+100-frame video fits in the response cap that would otherwise show twelve.
+
 ## Don't know which video? Search them all
 
 ```bash
@@ -54,7 +66,8 @@ watch-skill search "<phrase>"
 
 Hybrid keyword + semantic search across every video ever watched, with
 per-script normalization (Arabic folding, CJK segmentation, Thai
-segmentation). Follow a hit with `ask` or `moment` on that video.
+segmentation). Follow a hit with `ask` on that video (MCP agents can call
+`get_moment` on the hit's timestamp).
 
 ## When the user corrects you
 

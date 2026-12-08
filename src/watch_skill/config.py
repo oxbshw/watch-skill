@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     )
     frame_cap: int = Field(default=100, description="Hard cap on frames per analysis.")
     max_fps: float = Field(default=2.0, description="Universal sampling rate cap.")
+    coverage_max_gap_seconds: float = Field(
+        default=20.0,
+        ge=0,
+        description="Longest stretch a full or focused scan may leave without a "
+        "sampled frame, budget permitting. Stretches the frame budget cannot "
+        "reach are listed as coverage gaps. 0 turns the guarantee off.",
+    )
     phash_distance: int = Field(
         default=6, description="Max Hamming distance for perceptual-hash dedup."
     )

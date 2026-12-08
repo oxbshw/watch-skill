@@ -330,6 +330,38 @@ def ask(
     print(f"~{answer.tokens_saved_estimate} tokens saved vs raw-frame injection")
 
 
+@app.command("contact-sheet")
+def contact_sheet(
+    video: str = typer.Argument(..., help="video_id or the original source URL/path."),
+    start: str | None = typer.Option(None, "--start", help="Range start (SS, MM:SS, HH:MM:SS)."),
+    end: str | None = typer.Option(None, "--end", help="Range end (SS, MM:SS, HH:MM:SS)."),
+    columns: int = typer.Option(4, "--columns", min=1, max=8),
+    rows: int = typer.Option(4, "--rows", min=1, max=8),
+    as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON to stdout."),
+) -> None:
+    """Time-labelled frame grids of an indexed video, one image per sheet."""
+    from watch_skill.errors import WatchSkillError
+    from watch_skill.index.sheets import contact_sheets
+    from watch_skill.perceive.budget import format_time, parse_time
+
+    try:
+        result = contact_sheets(
+            video, start=parse_time(start), end=parse_time(end), columns=columns, rows=rows,
+        )
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    if as_json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return
+    print(f"{result.frame_count} frames of {result.video_id} on {len(result.sheets)} sheet(s):")
+    for sheet in result.sheets:
+        print(
+            f"- {format_time(sheet.timestamps[0])} -> {format_time(sheet.timestamps[-1])}: "
+            f"`{sheet.path}`"
+        )
+
+
 @app.command()
 def freshness(
     video: str = typer.Argument(..., help="video_id or the original source URL/path."),
