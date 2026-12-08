@@ -59,3 +59,18 @@ def test_watch_screen_source_points_at_loop(tmp_path: Path) -> None:
     with pytest.raises(AcquisitionError) as excinfo:
         watch("screen:", out_dir=tmp_path / "w")
     assert excinfo.value.code == "acquire.capture_required"
+
+
+def test_report_points_at_indexed_frames(sample_video: Path, tmp_path: Path) -> None:
+    """Regression: after indexing moves the frames into the data dir, the
+    report footer must name that directory, not the emptied scratch dir."""
+    from watch_skill.index.store import index_watch_result
+
+    result = _run(sample_video, tmp_path)
+    index_watch_result(result, describe_scenes=False)
+    frame_dir = Path(result.perception.frames[0].path).parent
+    assert frame_dir.resolve() != Path(result.work_dir).resolve()
+
+    footer = render_report(result).splitlines()[-1]
+    assert str(frame_dir) in footer
+    assert "frames live here" not in footer

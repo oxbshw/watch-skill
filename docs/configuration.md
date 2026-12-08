@@ -183,6 +183,10 @@ pass `--cheap-model` / `--strong-model` rather than waiting for a release.
 | `WATCHSKILL_RESPONSE_FRAME_CAP` | int | `12` | Max image blocks per MCP or REST response (frames beyond the cap are evenly sampled, first and last kept). |
 | `WATCHSKILL_MCP_INLINE_UI` | bool | `false` | Attach the viewer page to MCP results as a `ui://` resource. Clients that render it (Goose, LibreChat, mcp-ui inspectors) show a scrubbable timeline inline; the rest ignore the block. Off by default — it is a large payload most clients cannot use yet. Text stays the first block, so turning it on never changes what a non-rendering client sees. |
 | `WATCHSKILL_API_BEARER_TOKEN` | secret | unset | Bearer token for the REST API. Unset = local only: the API refuses to bind to a non-loopback host without it (`config.public_bind_no_token`). |
+| `WATCHSKILL_SELF_REPAIR` | bool | `true` | Let `doctor` install or update ffmpeg, yt-dlp, and deno, and let a download that hits yt-dlp extractor breakage update yt-dlp and retry. Off, every surface only checks and reports, and breakage fails with `acquire.ytdlp_breakage` telling you to update by hand — for machines where nothing may install itself. An explicit `--fix`, `fix=true`, still wins. |
+| `WATCHSKILL_MCP_FOREGROUND_WAIT_SECONDS` | float | `900.0` | How long a foreground `watch_video` call waits before handing back `{"status": "still_running", "job_id": ...}` for the agent to poll with `get_status`. A client's tool-call timeout otherwise killed long videos mid-run. `0` waits forever. |
+| `WATCHSKILL_WARMUP_BUDGET_SECONDS` | float | `20.0` | Time the servers spend importing the native perception stack (OpenCV, RapidOCR, faster-whisper) on the main thread at start-up. On Windows, the first import of these on a worker thread could deadlock. `0` skips the warm-up. |
+| `WATCHSKILL_EMBEDDING_IDLE_SECONDS` | float | `300.0` | Release the embedding model after this long without a search or index write and load it again on the next one; it is most of a server's memory (~100 MB idle instead of ~680 MB). `0` keeps it loaded. |
 
 ### Read outside the settings object
 
@@ -224,6 +228,7 @@ the output for the calling agent.
 | `--out-dir` | path | temp dir | Working directory for intermediate files. |
 | `--no-cache` | flag | off | Bypass the download cache. |
 | `--index/--no-index` | flag | `--index` | Persist the result to the searchable index (enables `ask`/`search` later). |
+| `--quiet`, `-q` | flag | off | No progress lines. Progress goes to stderr, one line per phase, so stdout is the report alone either way. |
 
 ### `watch-skill ask VIDEO QUESTION`
 
@@ -262,7 +267,7 @@ Check (and self-heal) dependencies: ffmpeg, yt-dlp, deno, disk, GPU, API keys.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
-| `--fix/--no-fix` | flag | `--fix` | Auto-remediate fixable issues (install ffmpeg/yt-dlp/deno, self-update stale yt-dlp). |
+| `--fix/--no-fix` | flag | `WATCHSKILL_SELF_REPAIR` (on) | Auto-remediate fixable issues (install ffmpeg/yt-dlp/deno, self-update stale yt-dlp). |
 | `--json` | flag | off | Emit machine-readable JSON to stdout. Exit code 1 when any check fails. |
 
 ### `watch-skill forget VIDEO`

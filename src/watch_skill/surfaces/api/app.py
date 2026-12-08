@@ -156,11 +156,16 @@ def create_app() -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     @app.post("/v1/doctor", tags=["system"])
-    def doctor(fix: bool = Query(default=True)) -> dict[str, Any]:
-        """Full dependency check; auto-remediates fixable issues when fix=true."""
+    def doctor(fix: bool | None = Query(default=None)) -> dict[str, Any]:
+        """Full dependency check; auto-remediates fixable issues when fix=true.
+
+        Left unset, ``fix`` follows the ``self_repair`` setting, so an operator
+        who turned self-repair off is not overridden by a client's default.
+        """
+        from watch_skill.config import get_settings
         from watch_skill.health.doctor import run_doctor
 
-        return run_doctor(fix=fix).to_dict()
+        return run_doctor(fix=get_settings().self_repair if fix is None else fix).to_dict()
 
     @app.post("/v1/watch", tags=["video"])
     def watch_video(req: WatchRequest) -> dict[str, Any]:

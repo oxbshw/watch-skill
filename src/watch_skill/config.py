@@ -90,6 +90,14 @@ class Settings(BaseSettings):
         "block. Off by default because it is a large payload most clients "
         "cannot use yet.",
     )
+    self_repair: bool = Field(
+        default=True,
+        description="Let `doctor` install missing binaries (ffmpeg, yt-dlp, a "
+        "JS runtime, OCR language data) and let acquisition update a broken "
+        "yt-dlp on its own. Turn off on a managed or locked-down machine: "
+        "every problem is still reported, with the command that fixes it, "
+        "and nothing is downloaded or replaced without being asked.",
+    )
     warmup_budget_seconds: float = Field(
         default=20.0,
         description="How long a server may spend importing the perception "

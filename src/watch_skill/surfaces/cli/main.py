@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import typer
@@ -78,19 +79,41 @@ def _render_report(report) -> None:
 
 @app.command()
 def doctor(
-    fix: bool = typer.Option(True, "--fix/--no-fix", help="Auto-remediate fixable issues."),
+    fix: bool | None = typer.Option(
+        None, "--fix/--no-fix",
+        help="Auto-remediate fixable issues (default: the self_repair setting, on "
+        "unless WATCHSKILL_SELF_REPAIR=false).",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON to stdout."),
 ) -> None:
     """Check (and self-heal) dependencies: ffmpeg, yt-dlp, deno, disk, GPU, API keys."""
+    from watch_skill.config import get_settings
     from watch_skill.health.doctor import run_doctor
 
-    report = run_doctor(fix=fix)
+    report = run_doctor(fix=get_settings().self_repair if fix is None else fix)
     if as_json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         _render_report(report)
     if not report.ok:
         raise typer.Exit(code=1) from None
+
+
+def _progress_printer() -> Callable[[str, float], None]:
+    """One stderr line per phase change.
+
+    A long video sat silent for minutes, which read as a hang; stdout stays
+    the report alone so an agent parsing it sees no change.
+    """
+    last: list[str] = []
+
+    def report(phase: str, fraction: float) -> None:
+        if last and last[-1] == phase:
+            return
+        last.append(phase)
+        _console.print(f"[dim][{round(fraction * 100):3d}%][/dim] {_plain(phase)}")
+
+    return report
 
 
 @app.command()
@@ -139,6 +162,9 @@ def watch(
         None,
         "--detail",
         help="Frame-budget preset: transcript | efficient | balanced | token-burner.",
+    ),
+    quiet: bool = typer.Option(
+        False, "--quiet", "-q", help="No progress lines on stderr."
     ),
 ) -> None:
     """Watch a video: acquire -> scenes -> frames -> OCR -> transcript -> report."""
@@ -195,6 +221,7 @@ def watch(
             duration_cap=duration,
             out_dir=Path(out_dir) if out_dir else None,
             use_cache=not no_cache,
+            on_progress=None if quiet else _progress_printer(),
         )
     except WatchSkillError as exc:
         _console.print(f"[red]error:[/red] {_plain(exc)}")
@@ -203,6 +230,8 @@ def watch(
     if index and result.perception is not None:
         from watch_skill.index import index_watch_result
 
+        if not quiet:
+            _console.print("[dim][ 95%][/dim] indexing for search")
         video_id = index_watch_result(result)
         print(f"> **Indexed:** video_id `{video_id}` — follow up with `watch-skill ask {video_id} ...`\n")
     if question:

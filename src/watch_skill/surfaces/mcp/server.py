@@ -980,10 +980,11 @@ def doctor() -> str:
     """Run this when ANY other tool fails with a dependency/download error, or
     on first use. Checks AND self-heals: installs missing ffmpeg/yt-dlp,
     updates a stale yt-dlp, verifies disk space, GPU, and API keys. Each
-    failing check includes a `fix` you can act on."""
+    failing check includes a `fix` you can act on. With self-repair turned
+    off by the operator it only checks and reports."""
     from watch_skill.health.doctor import run_doctor
 
-    return json.dumps(run_doctor(fix=True).to_dict(), indent=2)
+    return json.dumps(run_doctor(fix=get_settings().self_repair).to_dict(), indent=2)
 
 
 @mcp.resource(

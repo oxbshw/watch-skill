@@ -6,6 +6,8 @@ fenced timestamped transcript. Agents already know how to consume this.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from watch_skill.perceive.budget import format_time
 from watch_skill.watch import WatchResult
 
@@ -104,5 +106,21 @@ def render_report(result: WatchResult) -> str:
         ]
 
     lines += _transcript_lines(result)
-    lines += ["", "---", f"_Work dir: `{result.work_dir}` — frames live here._"]
+    lines += ["", "---", _location_line(result)]
     return "\n".join(lines)
+
+
+def _location_line(result: WatchResult) -> str:
+    """Where the frames are, which after indexing is not the work dir.
+
+    Indexing moves the kept frames into the data directory, and the report
+    used to say they lived in the scratch directory regardless -- so the one
+    path a reader would open was the one that no longer held them.
+    """
+    frames = result.perception.frames if result.perception else []
+    if not frames:
+        return f"_Work dir: `{result.work_dir}`._"
+    frame_dir = Path(frames[0].path).parent
+    if frame_dir.resolve() == Path(result.work_dir).resolve():
+        return f"_Work dir: `{result.work_dir}` — frames live here._"
+    return f"_Frames: `{frame_dir}` · scratch work dir: `{result.work_dir}`._"
