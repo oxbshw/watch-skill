@@ -639,6 +639,38 @@ def check_api_keys() -> CheckResult:
     )
 
 
+def check_answer_model() -> CheckResult:
+    """Which model will write answers, said before anyone asks a question.
+
+    Answering from retrieval alone is a working mode, not a failure, so this
+    is never more than informational; what it adds is the one command that
+    would make answers model-written without a key.
+    """
+    from watch_skill.health.vision_setup import recommend_ollama_model  # noqa: PLC0415
+    from watch_skill.vision.resolve import resolve_tier  # noqa: PLC0415
+
+    resolved = resolve_tier("strong")
+    if resolved.local_fallback:
+        return CheckResult(
+            "answer-model", "ok",
+            f"no key for the configured provider — answers use {resolved.model} "
+            "from the local Ollama, free and on this machine",
+        )
+    from watch_skill.vision.resolve import has_key  # noqa: PLC0415
+
+    if has_key(resolved.provider):
+        return CheckResult(
+            "answer-model", "ok", f"answers use {resolved.provider}:{resolved.model}",
+        )
+    return CheckResult(
+        "answer-model", "ok",
+        "no answer model: questions are answered from transcript, OCR and frame "
+        "retrieval alone, which is enough inside an agent that reads the frames "
+        "itself. For model-written answers with no key, install Ollama and run "
+        f"`ollama pull {recommend_ollama_model()}`",
+    )
+
+
 # Optional tiers, the import that proves each one, and what you lose without
 # it. Keeping this table here means a light install can explain itself
 # instead of failing later with a raw ModuleNotFoundError.
@@ -808,4 +840,5 @@ def run_doctor(fix: bool = True) -> DoctorReport:
     report.checks.append(check_index_integrity(fix=fix))
     report.checks.append(check_local_vision(fix=fix))
     report.checks.append(check_api_keys())
+    report.checks.append(check_answer_model())
     return report

@@ -391,17 +391,10 @@ def plan(
     tier: str = typer.Option("strong", "--tier", help="cheap | strong."),
 ) -> None:
     """Print the effective policy and what a run would send, before it runs."""
-    from watch_skill.config import get_settings
-    from watch_skill.policy import execution_plan
+    from watch_skill.vision.resolve import plan_for_tier
 
-    settings = get_settings()
-    provider = (settings.vision_cheap_provider if tier == "cheap"
-                else settings.vision_strong_provider)
-    model = (settings.vision_cheap_model if tier == "cheap"
-             else settings.vision_strong_model)
     print(json.dumps(
-        execution_plan(phase=f"vision.{tier}", provider=provider, model=model,
-                       frames=frames),
+        plan_for_tier("cheap" if tier == "cheap" else "strong", frames=frames),
         indent=2, ensure_ascii=False,
     ))
 

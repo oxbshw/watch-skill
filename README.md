@@ -131,6 +131,13 @@ retrieval and MCP; add `[ocr]` to read on-screen text, `[whisper]` for local
 transcription when a source has no captions, `[loop]` for the browser, or take
 `[all]`. `watch-skill doctor` names the exact command for whatever is missing.
 
+**No API key is needed.** Inside an agent, the agent is the vision model: the
+engine hands it timestamped frames, contact sheets and transcript, and it
+reads them itself. Outside one, `ask` answers from retrieval alone, or, if a
+local Ollama already has a vision model pulled (`ollama pull qwen2.5vl:3b`),
+writes the answer with that model, on your machine and for free.
+`watch-skill doctor` says which of the two you have.
+
 Wire it into any MCP client — `[standard]` includes the server:
 
 ```bash

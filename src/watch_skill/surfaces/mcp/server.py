@@ -755,15 +755,10 @@ def execution_plan(frames: int = 0, tier: str = "strong") -> str:
     the estimated maximum spend, and the full effective policy (offline mode,
     egress channels, provider allowlist, ceilings). Use it to answer "will
     this upload my video?" without running anything."""
-    from watch_skill.policy import execution_plan as plan
+    from watch_skill.vision.resolve import plan_for_tier
 
-    settings = get_settings()
-    provider = (settings.vision_cheap_provider if tier == "cheap"
-                else settings.vision_strong_provider)
-    model = (settings.vision_cheap_model if tier == "cheap"
-             else settings.vision_strong_model)
     return json.dumps(
-        plan(phase=f"vision.{tier}", provider=provider, model=model, frames=frames),
+        plan_for_tier("cheap" if tier == "cheap" else "strong", frames=frames),
         ensure_ascii=False, indent=2,
     )
 

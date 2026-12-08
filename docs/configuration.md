@@ -71,6 +71,15 @@ local Whisper, local OCR, local embeddings. Vision-dependent features (scene
 descriptions, the answer verify pass, THE LOOP's critic) need at least one
 provider — cloud or a local Ollama.
 
+When the configured provider has no key, answers and critiques use a vision
+model already pulled into a local Ollama, if one is there, without any setup.
+Index-time scene descriptions do not: they stay on the configured provider,
+so a watch never slows down onto a CPU model unasked.
+
+| Variable | Type | Default | Effect |
+|---|---|---|---|
+| `WATCHSKILL_VISION_LOCAL_FALLBACK` | bool | `true` | Use a local Ollama vision model when the configured provider has no key. Nothing is downloaded, installed or started: the server must already be answering and the model already pulled. A model must report the `vision` capability (or, on an Ollama too old to report capabilities, belong to a known vision family) — text-only models are never picked. Asks the policy first, so `allow_local_models=false` turns it off too. `execution_plan` and `doctor` name the model that will answer. |
+
 The agent client and model provider are independent. Configure the provider
 whose key you already use; all skills, MCP clients, framework adapters, and
 REST callers share the same engine settings:

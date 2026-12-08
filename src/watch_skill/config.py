@@ -171,6 +171,12 @@ class Settings(BaseSettings):
         default="anthropic", description="Provider for final answers and critiques."
     )
     vision_strong_model: str = Field(default="claude-sonnet-5")
+    vision_local_fallback: bool = Field(
+        default=True,
+        description="When the configured provider has no API key, answer with a "
+        "vision model already pulled into the local Ollama instead of from "
+        "retrieval alone. Nothing is downloaded, installed, or started.",
+    )
     # --- execution / egress policy -----------------------------------------
     offline: bool = Field(
         default=False,

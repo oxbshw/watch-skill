@@ -371,15 +371,9 @@ def create_app() -> FastAPI:
     @app.get("/v1/plan", tags=["system"])
     def plan(frames: int = 0, tier: str = "strong") -> dict[str, Any]:
         """The effective policy and what a run would send, before it runs."""
-        from watch_skill.policy import execution_plan
+        from watch_skill.vision.resolve import plan_for_tier
 
-        settings = get_settings()
-        provider = (settings.vision_cheap_provider if tier == "cheap"
-                    else settings.vision_strong_provider)
-        model = (settings.vision_cheap_model if tier == "cheap"
-                 else settings.vision_strong_model)
-        return execution_plan(phase=f"vision.{tier}", provider=provider,
-                              model=model, frames=frames)
+        return plan_for_tier("cheap" if tier == "cheap" else "strong", frames=frames)
 
     @app.post("/v1/verify", tags=["verify"])
     def verify(req: VerifyRequest) -> dict[str, Any]:
