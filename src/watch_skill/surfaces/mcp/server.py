@@ -156,7 +156,22 @@ async def watch_video(
         "watch",
         lambda progress: _run_watch(source, start, end, budget, progress),
     )
+    # A job whose thread never returns used to hold this call open forever,
+    # with nothing on the wire to say why (issue #53). Past the wait limit the
+    # job keeps running and the caller gets its id, which get_status resolves.
+    wait_limit = get_settings().mcp_foreground_wait_seconds
+    waited_from = anyio.current_time()
     while job.status == "running":
+        if wait_limit > 0 and anyio.current_time() - waited_from >= wait_limit:
+            return [json.dumps({
+                "status": "still_running",
+                "job_id": job.job_id,
+                "phase": job.phase,
+                "progress": job.progress,
+                "waited_seconds": round(anyio.current_time() - waited_from),
+                "next": f"poll get_status('{job.job_id}') every few seconds; "
+                        "for long videos call watch_video with background=true",
+            }, ensure_ascii=False, indent=2)]
         if ctx is not None:
             try:
                 await ctx.report_progress(job.progress, total=1.0, message=job.phase)

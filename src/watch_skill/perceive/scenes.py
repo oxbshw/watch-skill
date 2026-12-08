@@ -174,19 +174,24 @@ def detect_scenes(
 
 
 def compute_phash(image_path: Path) -> str:
-    """Perceptual hash (phash) of an image, as a hex string."""
+    """Perceptual hash (phash) of an image, as a hex string.
+
+    Bit-for-bit the hash ``imagehash.phash`` gives, computed without SciPy:
+    see :mod:`watch_skill.perceive.phash` for why that import had to go.
+    """
     try:
-        import imagehash  # noqa: PLC0415
-        from PIL import Image  # noqa: PLC0415
+        import numpy  # noqa: F401, PLC0415
+        from PIL import Image  # noqa: F401, PLC0415
     except ImportError as exc:
         raise PerceptionError(
-            "imagehash/Pillow are not installed",
+            "numpy/Pillow are not installed",
             code="perceive.missing_dependency",
             fix='install the perception extras: `pip install "watch-skill[perceive]"` '
             '(from a checkout: `uv sync --extra perceive`)',
         ) from exc
-    with Image.open(image_path) as img:
-        return str(imagehash.phash(img))
+    from watch_skill.perceive.phash import phash_file  # noqa: PLC0415
+
+    return phash_file(image_path)
 
 
 def hamming_distance(hash_a: str, hash_b: str) -> int:

@@ -90,6 +90,21 @@ class Settings(BaseSettings):
         "block. Off by default because it is a large payload most clients "
         "cannot use yet.",
     )
+    warmup_budget_seconds: float = Field(
+        default=20.0,
+        description="How long a server may spend importing the perception "
+        "stack (OpenCV, OCR, whisper) on its main thread before it starts "
+        "serving. Native extensions first imported on a worker thread can "
+        "deadlock on Windows; whatever the budget does not cover is imported "
+        "lazily as before. 0 skips the perception warm-up.",
+    )
+    mcp_foreground_wait_seconds: float = Field(
+        default=900.0,
+        description="How long a foreground watch_video call waits before it "
+        "hands the still-running job back as a job_id to poll with "
+        "get_status, rather than holding the call open indefinitely. 0 waits "
+        "for as long as the job takes.",
+    )
 
     openrouter_api_key: SecretStr | None = None
 

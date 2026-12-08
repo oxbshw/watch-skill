@@ -26,13 +26,14 @@ from watch_skill.live.types import (
 
 def _phash(path: Path) -> str | None:
     try:
-        import imagehash  # noqa: PLC0415
-        from PIL import Image  # noqa: PLC0415
+        import numpy  # noqa: F401, PLC0415
+        from PIL import Image  # noqa: F401, PLC0415
+
+        from watch_skill.perceive.phash import phash_file  # noqa: PLC0415
     except ImportError:
         return None
     try:
-        with Image.open(path) as image:
-            return str(imagehash.phash(image))
+        return phash_file(path)
     except Exception:  # noqa: BLE001 - a truncated frame is not fatal
         return None
 

@@ -144,6 +144,9 @@ def warm_native_imports() -> None:
         import_native_stack()
     except Exception as exc:  # noqa: BLE001 - never block serving on a warmup
         print(f"[watch-skill] embedding warmup skipped ({exc})", file=sys.stderr)
+    from watch_skill.native_imports import warm_perception_stack  # noqa: PLC0415
+
+    warm_perception_stack()
 
 
 def import_native_stack() -> None:
