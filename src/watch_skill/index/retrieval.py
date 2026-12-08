@@ -131,7 +131,19 @@ def _batch_cosine(query_vec: list[float], rows: list) -> list[float]:
     numpy path: one matrix product (measured 45x faster than the pure-Python
     loop at 10k vectors — 122 ms vs 5.5 s on the dev machine). numpy ships
     with the index extra; the loop stays as a fallback for exotic installs.
+
+    With the Rust accelerator installed, each blob is scored in place at its
+    own width, in parallel and without building the matrix; the numpy path
+    below is the reference it is tested against.
     """
+    from watch_skill import native  # noqa: PLC0415
+
+    if native.available():
+        accelerated = native.cosine_scores(
+            query_vec, [(bytes(row["vector"]), int(row["dim"] or 0)) for row in rows]
+        )
+        if accelerated is not None:
+            return accelerated
     try:
         import numpy as np  # noqa: PLC0415
 

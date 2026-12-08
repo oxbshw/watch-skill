@@ -1,0 +1,24 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "watch-skill-native"
+version = "0.1.0"
+description = "Optional native accelerators for Watch Skill (vector scoring, frame-hash distances)."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "oxbshw" }]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "License :: OSI Approved :: MIT License",
+]
+
+[project.urls]
+Source = "https://github.com/oxbshw/watch-skill/tree/main/native"
+
+[tool.maturin]
+python-source = "python"
+module-name = "watch_skill_native._native"
+features = ["python"]

@@ -70,6 +70,9 @@ diarize = ["pyannote.audio>=4.0,<5"]
 # messages and in `verify/evidence.py`'s docstring before it was a
 # group anybody could install.
 attest = ["cryptography>=42,<50"]
+# Rust accelerators built from native/ in this repository: vector scoring and
+# frame-hash distances. Optional, and every function has a Python twin.
+native = ["watch-skill-native>=0.1,<0.2"]
 # framework adapters (each thin; see src/watch_skill/integrations/)
 langchain = ["langchain-core>=0.3,<2"]
 openai-agents = ["openai-agents>=0.1,<1"]
@@ -231,3 +234,8 @@ ignore = [
 
 [tool.uv]
 package = true
+
+# In a checkout the accelerator builds from its own source (it needs a Rust
+# toolchain, and only when the `native` extra is asked for).
+[tool.uv.sources]
+watch-skill-native = { path = "native" }

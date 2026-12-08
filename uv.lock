@@ -6378,6 +6378,9 @@ loop = [
 mcp = [
     { name = "fastmcp" },
 ]
+native = [
+    { name = "watch-skill-native" },
+]
 ocr = [
     { name = "onnxruntime" },
     { name = "python-bidi" },
@@ -6443,8 +6446,9 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.50,<1" },
     { name = "watch-skill", extras = ["perceive", "index", "mcp"], marker = "extra == 'standard'" },
     { name = "watch-skill", extras = ["perceive", "ocr", "whisper", "index", "mcp", "api", "loop", "attest"], marker = "extra == 'all'" },
+    { name = "watch-skill-native", marker = "extra == 'native'", directory = "native" },
 ]
-provides-extras = ["perceive", "ocr", "whisper", "index", "mcp", "api", "loop", "diarize", "attest", "langchain", "openai-agents", "crewai", "llamaindex", "autogen", "standard", "all"]
+provides-extras = ["perceive", "ocr", "whisper", "index", "mcp", "api", "loop", "diarize", "attest", "native", "langchain", "openai-agents", "crewai", "llamaindex", "autogen", "standard", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -6452,6 +6456,11 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.4,<3" },
     { name = "ruff", specifier = ">=0.15,<0.17" },
 ]
+
+[[package]]
+name = "watch-skill-native"
+version = "0.1.0"
+source = { directory = "native" }
 
 [[package]]
 name = "watchfiles"
