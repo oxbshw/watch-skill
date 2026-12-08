@@ -745,6 +745,49 @@ def check_ocr_gap_scripts(fix: bool = True) -> CheckResult:
     )
 
 
+def check_whisper_decode() -> CheckResult:
+    """Decode a real clip through the path local whisper uses.
+
+    "faster-whisper is importable" said nothing about whether it could read
+    audio: on Windows with PyAV 19 every decode raised, and this report stayed
+    green until the first uncaptioned video came back without a transcript.
+    So the probe runs the decoder for real, on a second of silence built in
+    memory. It only looks the whisper package up rather than importing it:
+    `doctor` also runs as an MCP tool on a worker thread, which is exactly
+    where a first native import can deadlock.
+    """
+    import importlib.util  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    if importlib.util.find_spec("faster_whisper") is None:
+        return CheckResult(
+            "whisper-decode", "ok",
+            "whisper extra not installed — videos without captions need it "
+            '(pip install "watch-skill[whisper]") or cloud STT',
+        )
+    from watch_skill.errors import TranscriptionError  # noqa: PLC0415
+    from watch_skill.transcribe.pcm import SAMPLE_RATE, decode_audio, silent_wav  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory(prefix="watch-skill-probe-") as scratch:
+        probe = Path(scratch) / "probe.wav"
+        probe.write_bytes(silent_wav(1.0))
+        try:
+            samples = decode_audio(probe)
+        except TranscriptionError as exc:
+            return CheckResult(
+                "whisper-decode", "warn",
+                f"local whisper cannot decode audio: {exc} — {exc.fix}",
+            )
+    if abs(len(samples) - SAMPLE_RATE) > SAMPLE_RATE // 10:
+        return CheckResult(
+            "whisper-decode", "warn",
+            f"local whisper decode returned {len(samples)} samples for a one-second "
+            f"clip (expected about {SAMPLE_RATE}) — run `watch-skill doctor` after "
+            "updating ffmpeg",
+        )
+    return CheckResult("whisper-decode", "ok", "local whisper decodes audio through ffmpeg")
+
+
 def run_doctor(fix: bool = True) -> DoctorReport:
     """Run every check; when ``fix`` is set, remediate what we can en route."""
     report = DoctorReport()
@@ -761,6 +804,7 @@ def run_doctor(fix: bool = True) -> DoctorReport:
     report.checks.append(check_ocr_models())
     report.checks.append(check_ocr_gap_scripts(fix=fix))
     report.checks.append(check_model_files(fix=fix))
+    report.checks.append(check_whisper_decode())
     report.checks.append(check_index_integrity(fix=fix))
     report.checks.append(check_local_vision(fix=fix))
     report.checks.append(check_api_keys())

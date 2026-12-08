@@ -34,6 +34,12 @@ class _Segment:
         self.words: list = []
 
 
+@pytest.fixture(autouse=True)
+def _decoded_by_a_stand_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about devices, not decoding: hand the model fixed samples."""
+    monkeypatch.setattr(local, "decode_audio", lambda path: [0.0] * 16_000)
+
+
 def _install_model(monkeypatch: pytest.MonkeyPatch, behaviour: dict[str, object]) -> list[str]:
     """Stand a fake ``WhisperModel`` in, and record the devices it was asked for."""
     tried: list[str] = []

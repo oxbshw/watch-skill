@@ -10,8 +10,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from watch_skill.errors import TranscriptionError
+from watch_skill.transcribe.pcm import decode_audio, register_cuda_dll_directories
 from watch_skill.transcribe.types import Segment, Transcript, Word
 
 # (min free RAM GiB, model). Whisper CT2 int8 sizes are roughly: tiny 0.1 GB,
@@ -119,6 +121,22 @@ def requested_device() -> str | None:
     return requested if requested in {"cpu", "cuda"} else None
 
 
+def _decoded_input(audio_path: Path) -> Any:
+    """The samples to transcribe, decoded by ffmpeg rather than by PyAV.
+
+    Decoding once, before the device is chosen, also means a CUDA failure and
+    its retry on the processor no longer decode the same file twice. Without
+    an ffmpeg to run, the path is handed to faster-whisper's own decoder as
+    before -- the PyAV route is a fallback, not the default.
+    """
+    try:
+        return decode_audio(audio_path)
+    except TranscriptionError as exc:
+        if exc.code != "transcribe.missing_dependency":
+            raise
+        return str(audio_path)
+
+
 def transcribe_local(
     audio_path: Path,
     model_size: str = "auto",
@@ -140,6 +158,7 @@ def transcribe_local(
         ) from exc
 
     size = pick_model_size() if model_size == "auto" else model_size
+    audio = _decoded_input(audio_path)
 
     def attempt(device: str) -> list[Segment]:
         """Load and run the model on one device. Raises on any failure."""
@@ -148,9 +167,11 @@ def transcribe_local(
             f"[watch-skill] local whisper: model={size} device={device} ({compute})…",
             file=sys.stderr,
         )
+        if device == "cuda":
+            register_cuda_dll_directories()
         model = WhisperModel(size, device=device, compute_type=compute)
         raw_segments, _info = model.transcribe(
-            str(audio_path),
+            audio,
             language=language,
             vad_filter=True,
             word_timestamps=word_timestamps,
