@@ -10,4 +10,3 @@
 - [ ] `core/` does not import `surfaces/`
 - [ ] Windows-safe paths (`pathlib`, spaces-in-paths tolerated)
 - [ ] Privacy invariants untouched (video never leaves the machine; cloud STT stays opt-in) — or SECURITY.md updated with reviewer sign-off
-- [ ] Non-obvious decisions logged in `docs/DECISIONS.md`

@@ -94,7 +94,7 @@ answer that is *never silently unverified and never invented*:
    never absorbed, and the representative keeps its own score and then
    competes normally for the final slots.
 2. **Score confidence** from real retrieval signals, calibrated against
-   measured distributions (see [DECISIONS.md](DECISIONS.md), v0.6): top-hit
+   measured distributions (v0.6): top-hit
    strength, the *margin* over the runner-up (the strongest signal —
    temporally distant same-kind hits compete, cross-kind hits at the same
    moment corroborate), evidence agreement, and lexical anchoring — the

@@ -777,9 +777,8 @@ written or recorded something, open a pull request adding it there.
 
 Issues and pull requests welcome. **[CONTRIBUTING.md](CONTRIBUTING.md)** has the
 twenty-minute path: what to install, which gate to run, and how the commit
-messages are shaped. Security policy: **[SECURITY.md](SECURITY.md)**. Design
-decisions and their reasons: **[DECISIONS.md](docs/DECISIONS.md)** and
-**[ROADMAP.md](docs/ROADMAP.md)**.
+messages are shaped. Security policy: **[SECURITY.md](SECURITY.md)**. Where it
+is going: **[ROADMAP.md](docs/ROADMAP.md)**.
 
 <div align="center">
 <br>

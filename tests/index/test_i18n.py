@@ -3,7 +3,7 @@ language plumbing, and ask_video — parametrized over the eight launch
 languages (Arabic has its own deeper file: test_arabic.py).
 
 Everything here is offline: real SQLite + real normalizer + fake transcripts.
-Real per-script OCR accuracy is benchmarked in docs/DECISIONS.md (the models
+Real per-script OCR accuracy is benchmarked separately (the models
 download on demand, so exercising them is integration-, not unit-, territory).
 """
 from __future__ import annotations

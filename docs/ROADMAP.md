@@ -106,8 +106,8 @@ this roadmap described them as gaps.
   failed-request assertions, and test-report ingestion are designed and not
   built — see [verification.md](verification.md). They are missing rather than
   stubbed, because a check that always passes is worse than no check.
-- **`remote_attested` is defined and not implemented**, on purpose. See
-  [DECISIONS.md](DECISIONS.md).
+- **`remote_attested` is defined and not implemented**, on purpose: a
+  digest alone is not independent attestation.
 - **Capture is not machine-tested off Windows.**
   `watch-skill capture-capabilities` reports every kind with how its answer was
   established, so nothing claims support it has not earned — macOS screen is
@@ -137,8 +137,8 @@ useful to a contributor as a plan.
 - Accessibility, failed-request, and test-report check types
   ([verification.md](verification.md)). Missing rather than stubbed: a check
   that always passes is worse than no check.
-- Independent attestation for `remote_attested` — see
-  [DECISIONS](DECISIONS.md) for why a digest alone does not qualify.
+- Independent attestation for `remote_attested`; a digest alone does not
+  qualify.
 - A retrieval-quality benchmark: scored (video, question, expected-evidence)
   triples, the missing sibling of the cost and perception benches.
 

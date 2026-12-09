@@ -3,7 +3,7 @@
 The default model is multilingual: same 384 dims and interface as the
 English-only all-MiniLM-L6-v2 it replaced, but it actually retrieves
 Arabic/Russian/Hindi/Chinese — including cross-lingual (English question
-over an Arabic transcript). Benchmark in docs/DECISIONS.md.
+over an Arabic transcript).
 
 Degrades loudly: when fastembed is not installed, the index still works with
 FTS5 keyword search only — hybrid retrieval just loses its vector half.
@@ -84,8 +84,8 @@ def _load_locked(name: str):
         from fastembed import TextEmbedding  # noqa: PLC0415
 
         with warnings.catch_warnings():
-            # informational pooling-change notice; the multilingual bench in
-            # docs/DECISIONS.md was measured on the current (mean) pooling
+            # informational pooling-change notice; the multilingual bench was
+            # measured on the current (mean) pooling
             warnings.filterwarnings("ignore", message=".*mean pooling.*")
             _models[name] = TextEmbedding(model_name=name)
     except ImportError:

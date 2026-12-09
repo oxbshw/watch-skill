@@ -8,7 +8,7 @@ detected language, so an Arabic video gets Arabic OCR without any flag.
 The default PP-OCRv6 ``multi`` recognizer covers Latin scripts (accents
 included), Chinese, and Japanese. Scripts it cannot read route to a
 dedicated model; the (ocr_version, det) combos below were picked by a
-rendered-ground-truth benchmark on real images — see docs/DECISIONS.md.
+rendered-ground-truth benchmark on real images.
 """
 from __future__ import annotations
 

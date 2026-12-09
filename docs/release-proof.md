@@ -293,7 +293,7 @@ than copied from an earlier report.
 | Agent Skills (skills.sh) | Badge endpoint returns HTTP 200, `Skills: 2.1K`; the project page returns HTTP 200. Ten `SKILL.md` files in the repository. |
 | GHCR `ghcr.io/oxbshw/watch-skill` | OCI index with `linux/amd64` and `linux/arm64`, plus two attestation manifests. |
 | GitHub releases | `v1.2.0` is the latest release and `v1.3.0rc2` the newest pre-release; each carries a wheel, an sdist and `watch-skill.skill`. Nothing is tagged for `1.4.0rc1`. |
-| npm | Nothing published, under any name. `watch-skill`, `@oxbshw/watch-skill` and `watch-skill-mcp` return 404, and a scope search for `@deepwatch` returns zero packages, so the twenty DeepWatch tarballs exist only as verified archives. `npx skills` runs Vercel's CLI. See [DECISIONS](DECISIONS.md). |
+| npm | Nothing published, under any name. `watch-skill`, `@oxbshw/watch-skill` and `watch-skill-mcp` return 404, and a scope search for `@deepwatch` returns zero packages, so the twenty DeepWatch tarballs exist only as verified archives. `npx skills` runs Vercel's CLI. |
 | MCP Registry | `server.json` committed and schema-validated; not yet published. |
 
 A published version is not a claim about this candidate. `uvx --from
