@@ -193,7 +193,9 @@ def check_ffmpeg(fix: bool = True) -> CheckResult:
             continue
     try:
         ffmpeg_path, _ = binaries.bootstrap_ffmpeg_portable()
-        record_incident("bootstrap", "installed portable ffmpeg from gyan.dev")
+        record_incident(
+            "bootstrap", f"installed portable ffmpeg from {binaries.portable_ffmpeg_source()}"
+        )
         return CheckResult(
             "ffmpeg", "ok", f"portable ffmpeg at {ffmpeg_path}", fix_applied="portable-zip"
         )
