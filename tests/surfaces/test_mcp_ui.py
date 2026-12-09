@@ -99,5 +99,33 @@ def test_watch_response_puts_text_first_and_ui_last(monkeypatch, tmp_path) -> No
     monkeypatch.setattr("watch_skill.report.render_report", lambda r: "REPORT BODY")
     blocks = server._watch_response("vid1", _Result(), question="what happens?")
 
-    assert isinstance(blocks[0], str) and "REPORT BODY" in blocks[0]
-    assert blocks[-1]["type"] == "resource"
+    assert blocks[0].type == "text" and "REPORT BODY" in blocks[0].text
+    assert blocks[-1].type == "resource"
+
+
+def test_the_ui_block_reaches_the_client_as_a_resource(monkeypatch, tmp_path, sample_video) -> None:
+    """The block was returned as a plain dict, which FastMCP sends on as JSON
+    text: with the inline UI switched on, no client ever received a resource
+    it could render."""
+    import asyncio
+
+    pytest.importorskip("fastmcp", reason="mcp extra not installed")
+    pytest.importorskip("scenedetect", reason="perceive extra not installed")
+    from fastmcp import Client
+
+    import watch_skill.surfaces.mcp.server as server
+
+    monkeypatch.setattr(
+        server, "_maybe_ui", lambda vid: [ui_resource(f"ui://watch-skill/video/{vid}", "<p>x</p>")]
+    )
+
+    async def _run():
+        async with Client(server.mcp) as client:
+            return await client.call_tool("watch_video", {"source": str(sample_video), "budget": 4})
+
+    result = asyncio.run(_run())
+    assert result.content[0].type == "text"
+    last = result.content[-1]
+    assert last.type == "resource"
+    assert str(last.resource.uri).startswith("ui://watch-skill/video/")
+    assert last.resource.text == "<p>x</p>"

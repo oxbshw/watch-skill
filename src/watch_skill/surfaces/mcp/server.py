@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import anyio
+import mcp.types as mt
 from fastmcp import Context, FastMCP
 from fastmcp.tools import ToolResult
 from fastmcp.utilities.types import Image
+from pydantic import TypeAdapter
 
 from watch_skill import __version__
 from watch_skill.config import get_settings
@@ -56,6 +58,22 @@ mcp = FastMCP(
 
 def _error_payload(exc: WatchSkillError) -> str:
     return json.dumps(exc.to_dict(), ensure_ascii=False, indent=2)
+
+
+_CONTENT_BLOCK: TypeAdapter[Any] = TypeAdapter(mt.ContentBlock)
+
+
+def _content(*items: Any) -> list[Any]:
+    # FastMCP serialises any item it does not recognise as a content block to
+    # JSON text: a list holding no image reached the agent as one escaped
+    # string inside a list, and the inline UI dict as text no client renders.
+    # Typed blocks read the same on every FastMCP version.
+    return [
+        mt.TextContent(type="text", text=i) if isinstance(i, str)
+        else _CONTENT_BLOCK.validate_python(i) if isinstance(i, dict)
+        else i
+        for i in items
+    ]
 
 
 def _frame_images(frame_paths: list[str], cap: int | None = None) -> list[Image]:
@@ -113,7 +131,7 @@ def _watch_response(video_id: str, result: Any, question: str | None) -> list[An
     frames = [str(f.path) for f in (result.perception.frames if result.perception else [])]
     # Text first, always: it is the answer. The UI block is an enhancement a
     # client may ignore, never the thing the answer lives in.
-    return [header + render_report(result), *_frame_images(frames), *_maybe_ui(video_id)]
+    return _content(header + render_report(result), *_frame_images(frames), *_maybe_ui(video_id))
 
 
 @mcp.tool(output_schema=None)
@@ -145,12 +163,12 @@ async def watch_video(
             {"source": source, "start": start, "end": end, "budget": budget},
             idempotency_key=f"watch:{source}:{start}:{end}:{budget}",
         )
-        return [
+        return _content(
             f"started background watch: job_id `{durable.job_id}`\n"
             f"Poll get_status('{durable.job_id}') every few seconds; when done "
             "it returns the video_id for ask_video. The job survives a server "
             "restart, and cancel_job stops it."
-        ]
+        )
 
     job = jobs.start_job(
         "watch",
@@ -163,7 +181,7 @@ async def watch_video(
     waited_from = anyio.current_time()
     while job.status == "running":
         if wait_limit > 0 and anyio.current_time() - waited_from >= wait_limit:
-            return [json.dumps({
+            return _content(json.dumps({
                 "status": "still_running",
                 "job_id": job.job_id,
                 "phase": job.phase,
@@ -171,7 +189,7 @@ async def watch_video(
                 "waited_seconds": round(anyio.current_time() - waited_from),
                 "next": f"poll get_status('{job.job_id}') every few seconds; "
                         "for long videos call watch_video with background=true",
-            }, ensure_ascii=False, indent=2)]
+            }, ensure_ascii=False, indent=2))
         if ctx is not None:
             try:
                 await ctx.report_progress(job.progress, total=1.0, message=job.phase)
@@ -179,7 +197,7 @@ async def watch_video(
                 pass  # client may not support progress notifications
         await anyio.sleep(1.5)
     if job.status == "failed":
-        return [json.dumps(job.error, ensure_ascii=False, indent=2)]
+        return _content(json.dumps(job.error, ensure_ascii=False, indent=2))
     video_id, result = job.result
     return _watch_response(video_id, result, question)
 
@@ -259,7 +277,7 @@ def ask_video(
             video, question, include_frames=include_frames, verify=verify
         )
     except WatchSkillError as exc:
-        return [_error_payload(exc)]
+        return _content(_error_payload(exc))
     meta = [f"confidence: {answer.confidence:.2f}", f"verified: {str(answer.verified).lower()}"]
     if answer.cached:
         meta.append("cached: true")
@@ -280,8 +298,8 @@ def ask_video(
     ]
     if answer.frames:
         lines.insert(-1, "Evidence frames attached (look for yourself).")
-        return ["\n".join(lines), *_frame_images(answer.frames, cap=max_frames)]
-    return ["\n".join(lines)]
+        return _content("\n".join(lines), *_frame_images(answer.frames, cap=max_frames))
+    return _content("\n".join(lines))
 
 
 @mcp.tool
@@ -342,7 +360,7 @@ def get_moment(video: str, timestamp: str, window: float = 10.0) -> list[Any]:
         ts = parse_time(timestamp) or 0.0
         ctx = moment(video, ts, window=window)
     except WatchSkillError as exc:
-        return [_error_payload(exc)]
+        return _content(_error_payload(exc))
     lines = [f"# Moment {format_time(ctx.timestamp)} ±{ctx.window / 2:.0f}s of {ctx.video_id}", ""]
     if ctx.segments:
         lines.append("Transcript:")
@@ -352,7 +370,7 @@ def get_moment(video: str, timestamp: str, window: float = 10.0) -> list[Any]:
         lines += [f"- [{format_time(o['timestamp'])}] {o['text']}" for o in ctx.ocr]
     lines.append("Frames:")
     lines += [f"- t={format_time(f['timestamp'])}: `{f['frame_path']}`" for f in ctx.frames]
-    return ["\n".join(lines), *_frame_images([f["frame_path"] for f in ctx.frames])]
+    return _content("\n".join(lines), *_frame_images([f["frame_path"] for f in ctx.frames]))
 
 
 @mcp.tool(output_schema=None)
@@ -373,7 +391,7 @@ def contact_sheet(
             end=parse_time(end) if end else None, columns=columns, rows=rows,
         )
     except WatchSkillError as exc:
-        return [_error_payload(exc)]
+        return _content(_error_payload(exc))
     lines = [
         f"# Contact sheets for {result.video_id}: {result.frame_count} frames, "
         f"{len(result.sheets)} sheet(s) of {result.columns}x{result.rows}",
@@ -384,7 +402,7 @@ def contact_sheet(
         f"({len(s.timestamps)} frames) `{s.path}`"
         for i, s in enumerate(result.sheets, 1)
     ]
-    return ["\n".join(lines), *_frame_images([str(s.path) for s in result.sheets])]
+    return _content("\n".join(lines), *_frame_images([str(s.path) for s in result.sheets]))
 
 
 @mcp.tool
@@ -463,12 +481,12 @@ def capture(
         result.acquisition.source = f"capture:{target}"
         video_id = index_watch_result(result)
     except WatchSkillError as exc:
-        return [_error_payload(exc)]
+        return _content(_error_payload(exc))
     frames = [str(f.path) for f in (result.perception.frames if result.perception else [])]
-    return [
+    return _content(
         f"video_id: {video_id}\ncaptured {cap.kind} -> {cap.video_path}\n\n" + render_report(result),
         *_frame_images(frames),
-    ]
+    )
 
 
 @mcp.tool

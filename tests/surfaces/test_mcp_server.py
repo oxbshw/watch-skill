@@ -114,6 +114,40 @@ def test_ask_unknown_video_returns_structured_error() -> None:
     assert "index.video_not_found" in result.content[0].text
 
 
+@pytest.mark.parametrize(
+    ("tool", "kwargs"),
+    [
+        ("ask_video", {"video": "never-indexed", "question": "anything"}),
+        ("get_moment", {"video": "never-indexed", "timestamp": "0:01"}),
+        ("contact_sheet", {"video": "never-indexed"}),
+        ("watch_video", {"source": "Z:/no/such/clip.mp4"}),
+    ],
+)
+def test_text_only_list_responses_arrive_as_plain_text(tool: str, kwargs: dict) -> None:
+    """FastMCP 4 serialises a returned list that holds no image as one JSON
+    array, so these tools' text-only replies (every error, and a text-first
+    answer with no frames) reached the agent as ``["{\\n  \\"error\\"..."]``:
+    escaped newlines, and an error object an agent could not parse as one."""
+    import json
+
+    result = _call(tool, **kwargs)
+    assert [c.type for c in result.content] == ["text"]
+    payload = json.loads(result.content[0].text)
+    assert isinstance(payload, dict), result.content[0].text[:80]
+    assert payload.get("fix")
+
+
+def test_text_only_answer_is_not_a_json_array(sample_video: Path) -> None:
+    _call("watch_video", source=str(sample_video), budget=8)
+    asked = _call(
+        "ask_video", video=str(sample_video), question="what happens first?",
+        include_frames=False,
+    )
+    text = next(c.text for c in asked.content if c.type == "text")
+    assert not text.startswith('["'), text[:80]
+    assert "confidence:" in text and "\n" in text and "\\n" not in text
+
+
 def test_server_source_has_no_mojibake() -> None:
     """Regression: the rebrand rewrite mangled '—'/'±' into mojibake
     ('â€”', 'آ±') inside the server instructions and tool output strings."""
