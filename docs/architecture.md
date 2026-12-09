@@ -70,7 +70,7 @@ a watch.
 
 | Surface | Entry point | Transport | Notes |
 |---|---|---|---|
-| MCP | `watch-skill serve` | stdio (default) or streamable HTTP (`--http`, port 8747, endpoint `/mcp`) | 40 tools ([reference](tools/README.md)); responses are text + real image blocks capped at `response_frame_cap`. Structured errors serialize as `{error, message, fix, details}`. |
+| MCP | `watch-skill serve` | stdio (default) or streamable HTTP (`--http`, port 8747, endpoint `/mcp`) | 43 tools ([reference](tools/README.md)); responses are text + real image blocks capped at `response_frame_cap`. Structured errors serialize as `{error, message, fix, details}`. |
 | CLI | `watch-skill <command>` | terminal | Progress to stderr, results to stdout — pipes cleanly. `--json` flags where output is machine-consumed. |
 | REST | `watch-skill api` | HTTP (port 8748) | Every MCP tool has a REST twin; OpenAPI at `/openapi.json`. Engine error codes map to HTTP statuses by prefix (`acquire.*`/`vision.*`/`transcribe.*` → 502, `perceive.*`/`loop.*` → 422, `index.*` and `*.not_found` → 404, `config.*` → 400) with the structured body preserved in `detail`. Refuses non-loopback binds without `WATCHSKILL_API_BEARER_TOKEN`. |
 
@@ -260,7 +260,8 @@ resulting evidence, but the verdict comes from deterministic oracles. See
 | `bench/` | benchmarks with receipts: perception char-hit/latency/RSS over committed fixtures | `bench_perception()` |
 | `health/` | doctor --fix (deps, browser recording, memory headroom, index integrity, model files, local vision), managed binaries, agent config writer, provider-neutral vision setup | `run_doctor()`, `detect_agents()`, `configure_cloud()`, `configure_ollama()` |
 | `integrations/` | thin framework adapters (LangChain/CrewAI/Agents SDK/LlamaIndex/AutoGen) over three shared core calls | `get_watch_tools()` per module |
-| `extract/` | deterministic structured extraction over the index: chapters, bug reports, hook analysis | `extract_chapters()`, `extract_bug_report()`, `analyze_hook()` |
+| `extract/` | deterministic structured extraction over the index: chapters, bug reports, hook analysis, write-ups (how-to, SOP, PR description, notes) | `extract_chapters()`, `extract_bug_report()`, `analyze_hook()`, `extract_writeup()` |
+| `arec/` | AREC 1.4 interchange: export a bundle, read any `.arec` leniently (diagnostics never read), import from disk without fetching anything | `export_arec()`, `read_arec()`, `import_arec()` |
 | `batch.py` | playlist/folder/list → one indexed, cross-searchable memory; per-source resilience | `watch_batch()` |
 | `viewer.py` | one self-contained offline HTML page per analysis (frames inlined, evidence cited) | `generate_viewer()` |
 | `jobs/` | durable background jobs that survive the process that started them (MCP `background=true`) | `start_job()`, `get_job()` |

@@ -77,6 +77,11 @@ values, SQL results, HTTP responses and DOM state, and report *passed*,
 *failed*, *unverified* or *inconclusive* — four answers, because three of them
 are not the same as "no".
 
+It hands its work on, too: how-tos, SOPs and PR descriptions where every
+line carries its timestamp, and [AREC](https://arecformat.org/spec) bundles
+that any AREC reader can open. It also imports AREC recordings into the
+same index.
+
 Any agent can use it: **MCP**, a **CLI**, or a **REST** API.
 
 </td>
@@ -141,7 +146,7 @@ writes the answer with that model, on your machine and for free.
 Wire it into any MCP client — `[standard]` includes the server:
 
 ```bash
-watch-skill serve              # stdio MCP server, 40 tools
+watch-skill serve              # stdio MCP server, 43 tools
 ```
 
 Or install the skills into 25+ agents at once:
@@ -643,7 +648,7 @@ the right thing are not the same claim.
 
 More: **[architecture](docs/architecture.md)** ·
 **[verification](docs/verification.md)** ·
-**[the 40 tools](docs/tools/README.md)**.
+**[the 43 tools](docs/tools/README.md)**.
 
 ---
 
@@ -714,7 +719,7 @@ Trade-offs against the alternatives: **[comparison](docs/comparison.md)**.
 | [Getting started](docs/getting-started.md) | Install, first watch, first agent connection |
 | [Install and upgrade](workspace/docs/install-and-upgrade.md) | Both products, optional extras, compatibility policy |
 | [Configuration](docs/configuration.md) | Settings, providers, storage locations |
-| [Tool reference](docs/tools/README.md) | All 40 MCP tools and their REST/CLI counterparts |
+| [Tool reference](docs/tools/README.md) | All 43 MCP tools and their REST/CLI counterparts |
 | [Verification](docs/verification.md) | Contracts, the fourteen check types, assurance levels |
 | [Architecture](docs/architecture.md) | Boundaries, data flow, extension points |
 | [Agent matrix](docs/agents/README.md) | Per-client setup and how far each is verified |
@@ -728,7 +733,7 @@ Trade-offs against the alternatives: **[comparison](docs/comparison.md)**.
 [releasing](workspace/docs/releasing.md) ·
 [platform support](workspace/docs/platform-support.md)
 
-Three tool counts, because they answer different questions: **40** MCP tools
+Three tool counts, because they answer different questions: **43** MCP tools
 from `watch-skill serve`, **22** `watch_*` tools added to an agent inside
 DeepWatch, **47** tools that agent is offered in total.
 

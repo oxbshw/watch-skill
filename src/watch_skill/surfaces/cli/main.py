@@ -362,6 +362,41 @@ def contact_sheet(
         )
 
 
+@app.command("export-arec")
+def export_arec(
+    video: str = typer.Argument(..., help="video_id or the original source URL/path."),
+    out: str | None = typer.Option(None, "--out", help="Bundle directory (default: under the data dir)."),
+) -> None:
+    """Write an AREC 1.4 bundle (recording.arec + frames) for an indexed video."""
+    from pathlib import Path
+
+    from watch_skill.arec import export_arec as export
+    from watch_skill.errors import WatchSkillError
+
+    try:
+        result = export(video, out_dir=Path(out) if out else None)
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+
+
+@app.command("import-arec")
+def import_arec(
+    path: str = typer.Argument(..., help="A .arec file, or a bundle directory with recording.arec."),
+) -> None:
+    """Index an AREC recording from disk so ask/search/moment work on it."""
+    from watch_skill.arec import import_arec as run_import
+    from watch_skill.errors import WatchSkillError
+
+    try:
+        result = run_import(path)
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+
+
 @app.command()
 def freshness(
     video: str = typer.Argument(..., help="video_id or the original source URL/path."),
@@ -861,6 +896,36 @@ def notes(
     markdown = render_notes(
         document, frames_relative_to=write.parent if write is not None else None
     )
+    if write is not None:
+        write.parent.mkdir(parents=True, exist_ok=True)
+        write.write_text(markdown, encoding="utf-8")
+        print(f"written: {write}")
+    else:
+        print(markdown)
+
+
+@app.command()
+def writeup(
+    video: str = typer.Argument(..., help="video_id or the source you watched."),
+    kind: str = typer.Option(
+        "how-to", "--kind", help="how-to | sop | pr-description | notes."
+    ),
+    write: Path | None = typer.Option(
+        None, "--write", help="Write the markdown here instead of printing it."
+    ),
+) -> None:
+    """A how-to, SOP or PR description from a watched video, every line timestamped."""
+    from watch_skill.errors import WatchSkillError
+    from watch_skill.extract.writeup import extract_writeup
+
+    try:
+        markdown = extract_writeup(
+            video, kind=kind, frames_relative_to=write.parent if write is not None else None
+        )
+    except WatchSkillError as exc:
+        _console.print(f"[red]error:[/red] {_plain(exc)}")
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
     if write is not None:
         write.parent.mkdir(parents=True, exist_ok=True)
         write.write_text(markdown, encoding="utf-8")

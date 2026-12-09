@@ -293,6 +293,30 @@ Check (and self-heal) dependencies: ffmpeg, yt-dlp, deno, disk, GPU, API keys.
 | `--fix/--no-fix` | flag | `WATCHSKILL_SELF_REPAIR` (on) | Auto-remediate fixable issues (install ffmpeg/yt-dlp/deno, self-update stale yt-dlp). |
 | `--json` | flag | off | Emit machine-readable JSON to stdout. Exit code 1 when any check fails. |
 
+### `watch-skill writeup VIDEO`
+
+A how-to, SOP, PR description or notes document built from the index, every
+line timestamped.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--kind` | str | `how-to` | `how-to`, `sop`, `pr-description` or `notes`. |
+| `--write` | path | none | Write the Markdown to this file instead of printing it. |
+
+### `watch-skill export-arec VIDEO`
+
+Write an AREC 1.4 bundle (`recording.arec`, frames, `manifest.json`,
+`transcript.json`) for an indexed video and print where it went.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--out` | path | `<data_dir>/arec/<video_id>` | Bundle directory. |
+
+### `watch-skill import-arec PATH`
+
+Index a local `.arec` file, or a bundle directory holding `recording.arec`,
+so `ask`, `search` and the MCP tools work on it. Reads from disk only.
+
 ### `watch-skill forget VIDEO`
 
 Remove one video from the index: its rows, cached answers, and frames

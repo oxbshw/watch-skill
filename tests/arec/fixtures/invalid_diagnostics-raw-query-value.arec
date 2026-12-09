@@ -1,0 +1,22 @@
+<!-- arec
+spec_version: 1.4
+profile: recording
+-->
+
+# Password reset link expires immediately
+
+## Metadata
+- Format: AREC (Agent Recording)
+- Spec version: 1.4
+- Access: private
+
+## Browser diagnostics
+```json
+[{"kind":"network","time_ms":2100,"method":"GET","url":"https://app.example/reset?email&token=4f9c2a7e","status":410,"outcome":"http_error"}]
+```
+
+## Capture gaps
+- None.
+
+## Transcript
+[00:01] I click the reset link from the email and it says the link has expired.

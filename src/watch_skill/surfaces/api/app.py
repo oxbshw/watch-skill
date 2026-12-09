@@ -86,6 +86,18 @@ class WatchRequest(BaseModel):
     inline_frames: int = Field(default=0, ge=0, le=12, description="How many frames to inline as base64.")
 
 
+class ArecExportRequest(BaseModel):
+    """POST /v1/videos/{video}/arec body."""
+
+    out_dir: str | None = Field(default=None, description="Bundle directory; default under the data dir.")
+
+
+class ArecImportRequest(BaseModel):
+    """POST /v1/arec/import body."""
+
+    path: str = Field(description="A local .arec file or a bundle directory holding recording.arec.")
+
+
 class AskRequest(BaseModel):
     """POST /v1/ask body."""
 
@@ -225,6 +237,42 @@ def create_app() -> FastAPI:
         payload = result.to_dict()
         payload["frames"] = _frame_payload(result.frames, req.inline_frames)
         return payload
+
+    @app.post("/v1/videos/{video}/arec", tags=["video"])
+    def export_arec(video: str, body: ArecExportRequest | None = None) -> dict[str, Any]:
+        """Write an AREC 1.4 bundle for an indexed video."""
+        from pathlib import Path
+
+        from watch_skill.arec import export_arec as export
+
+        out_dir = body.out_dir if body else None
+        try:
+            return export(video, out_dir=Path(out_dir) if out_dir else None).to_dict()
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/v1/arec/import", tags=["video"])
+    def import_arec(body: ArecImportRequest) -> dict[str, Any]:
+        """Index a local AREC document or bundle directory."""
+        from watch_skill.arec import import_arec as run_import
+
+        try:
+            return run_import(body.path).to_dict()
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+
+    @app.get("/v1/videos/{video}/writeup", tags=["video"])
+    def writeup(
+        video: str,
+        kind: str = Query(default="notes", description="notes | how-to | sop | pr-description"),
+    ) -> dict[str, Any]:
+        """A timestamped write-up of an indexed video, built from the index."""
+        from watch_skill.extract.writeup import extract_writeup
+
+        try:
+            return {"video": video, "kind": kind, "markdown": extract_writeup(video, kind=kind)}
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
 
     @app.get("/v1/videos/{video}/freshness", tags=["video"])
     def freshness(video: str) -> dict[str, Any]:

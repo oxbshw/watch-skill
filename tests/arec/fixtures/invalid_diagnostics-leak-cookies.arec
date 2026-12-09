@@ -1,0 +1,22 @@
+<!-- arec
+spec_version: 1.4
+profile: recording
+canonical_url: https://example.com/video/leak0001.arec
+watch_url: https://example.com/video/leak0001
+-->
+
+# Checkout page shows a blank cart
+
+## Metadata
+- Access: public
+
+## Browser diagnostics
+```json
+[{"kind":"network","url":"https://app.example/api/export","status":500,"cookies":"session=abc123","headers":{"authorization":"Bearer sk-live-1"}}]
+```
+
+## Capture gaps
+- None.
+
+## Transcript
+[00:06] Clicking Export CSV now.

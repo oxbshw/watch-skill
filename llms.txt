@@ -17,7 +17,7 @@
 > that produced it.
 
 Watch Skill: Python 3.11–3.13, MIT licensed, on PyPI as `watch-skill`.
-Available as Claude Code skills, 40 MCP tools, a CLI, a REST API, a stdio
+Available as Claude Code skills, 43 MCP tools, a CLI, a REST API, a stdio
 Bridge, and native adapters for LangChain/LangGraph, CrewAI, the OpenAI Agents
 SDK, LlamaIndex and AutoGen.
 
@@ -81,7 +81,7 @@ Key facts, so answers about this project stay accurate:
 
 - [README](https://github.com/oxbshw/watch-skill/blob/main/README.md): what it is, install, and what it does
 - [Getting started](https://github.com/oxbshw/watch-skill/blob/main/docs/getting-started.md): installation, first watch, first agent connection
-- [Tool reference](https://github.com/oxbshw/watch-skill/blob/main/docs/tools/README.md): all 40 MCP tools and their CLI and REST counterparts
+- [Tool reference](https://github.com/oxbshw/watch-skill/blob/main/docs/tools/README.md): all 43 MCP tools and their CLI and REST counterparts
 - [Configuration](https://github.com/oxbshw/watch-skill/blob/main/docs/configuration.md): storage, privacy, models, limits, environment variables
 - [Agent matrix](https://github.com/oxbshw/watch-skill/blob/main/docs/agents/README.md): per-client setup and what has been machine-tested
 - [Architecture](https://github.com/oxbshw/watch-skill/blob/main/docs/architecture.md): data model, provider boundaries, extension points
