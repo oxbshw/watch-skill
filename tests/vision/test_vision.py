@@ -210,6 +210,7 @@ def test_minimax_wire_format_and_regional_base_url(
 def test_minimax_prices_are_registered() -> None:
     from watch_skill.vision.registry import price_for
 
+    assert price_for("minimax", "MiniMax-M4") == 0.8
     assert price_for("minimax", "MiniMax-M3") == 0.6
     assert price_for("minimax", "MiniMax-M2.7") == 0.3
 
