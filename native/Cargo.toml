@@ -1,0 +1,29 @@
+[package]
+name = "watch-skill-native"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Native hot paths for Watch Skill: vector scoring and frame-hash distances."
+repository = "https://github.com/oxbshw/watch-skill"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# abi3-py311: one wheel per platform for every CPython the engine supports.
+# generate-import-lib: link without a Python installation's import library,
+# which is what lets the GNU toolchain build on Windows without MSVC.
+pyo3 = { version = "0.27", features = ["abi3-py311", "generate-import-lib"], optional = true }
+half = "2"
+rayon = "1"
+
+[features]
+default = ["python"]
+python = ["dep:pyo3"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3

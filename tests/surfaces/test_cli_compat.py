@@ -75,3 +75,32 @@ def test_balanced_sets_a_frame_budget(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_transcript_preset_skips_frames_entirely(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = _budget_for(["watch", "x.mp4", "--detail", "transcript"], monkeypatch)
     assert seen["transcript_only"] is True
+
+
+def _progress_run(argv: list[str], monkeypatch: pytest.MonkeyPatch):
+    """`watch` with an engine that only reports progress, then fails cleanly."""
+    import watch_skill.watch as watch_mod
+    from watch_skill.errors import AcquisitionError
+
+    def fake_watch(source: str, on_progress=None, **kwargs: object):
+        if on_progress is not None:
+            on_progress("acquiring source", 0.05)
+            on_progress("acquiring source", 0.10)
+            on_progress("detecting scenes", 0.4)
+        raise AcquisitionError("stub", code="acquire.stub", fix="none needed")
+
+    monkeypatch.setattr(watch_mod, "watch", fake_watch)
+    return runner.invoke(app, argv)
+
+
+def test_watch_reports_each_phase_once_on_stderr(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A long run used to be silent until the report, which read as a hang."""
+    result = _progress_run(["watch", "x.mp4"], monkeypatch)
+    assert result.stderr.count("acquiring source") == 1
+    assert "[ 40%] detecting scenes" in result.stderr
+    assert "acquiring source" not in result.stdout
+
+
+def test_quiet_watch_prints_no_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = _progress_run(["watch", "x.mp4", "--quiet"], monkeypatch)
+    assert "acquiring source" not in result.stderr

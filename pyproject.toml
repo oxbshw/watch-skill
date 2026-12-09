@@ -55,12 +55,12 @@ perceive = [
     "scenedetect>=0.7,<0.8",
     "opencv-python-headless>=5.0,<6",
     "imagehash>=4.3,<5",
-    "Pillow>=12.3,<13",
+    "Pillow>=13.0,<14",
 ]
 ocr = ["rapidocr>=3.9,<4", "onnxruntime>=1.27,<2", "python-bidi>=0.6,<1"]
 whisper = ["faster-whisper>=1.2,<2"]
-index = ["fastembed>=0.8,<0.9", "numpy>=2.4,<3"]
-mcp = ["fastmcp>=3.4,<4"]
+index = ["fastembed>=0.8,<0.10", "numpy>=2.4,<3"]
+mcp = ["fastmcp>=3.4,<5"]
 api = ["fastapi>=0.139,<1", "uvicorn>=0.50,<1"]
 loop = ["playwright>=1.61,<2"]
 diarize = ["pyannote.audio>=4.0,<5"]
@@ -69,7 +69,10 @@ diarize = ["pyannote.audio>=4.0,<5"]
 # adds "and this is who wrote it". The name was already in three error
 # messages and in `verify/evidence.py`'s docstring before it was a
 # group anybody could install.
-attest = ["cryptography>=42,<50"]
+attest = ["cryptography>=42,<51"]
+# Rust accelerators built from native/ in this repository: vector scoring and
+# frame-hash distances. Optional, and every function has a Python twin.
+native = ["watch-skill-native>=0.1,<0.2"]
 # framework adapters (each thin; see src/watch_skill/integrations/)
 langchain = ["langchain-core>=0.3,<2"]
 openai-agents = ["openai-agents>=0.1,<1"]
@@ -98,7 +101,7 @@ Issues = "https://github.com/oxbshw/watch-skill/issues"
 Source = "https://github.com/oxbshw/watch-skill"
 
 [dependency-groups]
-dev = ["pytest>=9.1,<10", "pytest-timeout>=2.4,<3", "ruff>=0.15,<0.17"]
+dev = ["pytest>=9.1,<10", "pytest-timeout>=2.4,<3", "ruff>=0.15,<0.18"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/watch_skill"]
@@ -231,3 +234,8 @@ ignore = [
 
 [tool.uv]
 package = true
+
+# In a checkout the accelerator builds from its own source (it needs a Rust
+# toolchain, and only when the `native` extra is asked for).
+[tool.uv.sources]
+watch-skill-native = { path = "native" }

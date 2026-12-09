@@ -36,5 +36,4 @@ Current results: [RESULTS.md](RESULTS.md). How to read them:
 
 PP-OCR generation audit (2026-07-05, re-checked 2026-07-11): rapidocr
 3.9.1 ships PP-OCRv4/v5 ONNX per script; the (rec, det) combos pinned in
-`perceive/ocr.py` were chosen by char-hit rate on rendered ground truth —
-see docs/DECISIONS.md for the per-script numbers.
+`perceive/ocr.py` were chosen by char-hit rate on rendered ground truth.

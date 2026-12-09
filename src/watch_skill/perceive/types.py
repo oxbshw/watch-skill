@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from watch_skill.perceive.coverage import CoverageGap
 
 
 @dataclass
@@ -24,7 +27,7 @@ class Frame:
     path: Path
     scene_id: int
     phash: str
-    reason: str  # scene-start | scene-mid | uniform | cue
+    reason: str  # scene-start | scene-mid | uniform | coverage | cue
     ocr_blocks: list[OcrBlock] = field(default_factory=list)
 
     @property
@@ -60,6 +63,8 @@ class PerceptionResult:
     focused: bool = False
     start_seconds: float | None = None
     end_seconds: float | None = None
+    coverage_max_gap_seconds: float = 0.0
+    coverage_gaps: list[CoverageGap] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-safe serialization (paths as strings)."""
@@ -73,6 +78,10 @@ class PerceptionResult:
             "focused": self.focused,
             "start_seconds": self.start_seconds,
             "end_seconds": self.end_seconds,
+            "coverage": {
+                "max_gap_seconds": self.coverage_max_gap_seconds,
+                "gaps": [gap.to_dict() for gap in self.coverage_gaps],
+            },
             "frames": [
                 {
                     "index": f.index,

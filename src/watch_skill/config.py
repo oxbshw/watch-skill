@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     )
     frame_cap: int = Field(default=100, description="Hard cap on frames per analysis.")
     max_fps: float = Field(default=2.0, description="Universal sampling rate cap.")
+    coverage_max_gap_seconds: float = Field(
+        default=20.0,
+        ge=0,
+        description="Longest stretch a full or focused scan may leave without a "
+        "sampled frame, budget permitting. Stretches the frame budget cannot "
+        "reach are listed as coverage gaps. 0 turns the guarantee off.",
+    )
     phash_distance: int = Field(
         default=6, description="Max Hamming distance for perceptual-hash dedup."
     )
@@ -89,6 +96,29 @@ class Settings(BaseSettings):
         "inspectors) show a scrubbable timeline inline; the rest ignore the "
         "block. Off by default because it is a large payload most clients "
         "cannot use yet.",
+    )
+    self_repair: bool = Field(
+        default=True,
+        description="Let `doctor` install missing binaries (ffmpeg, yt-dlp, a "
+        "JS runtime, OCR language data) and let acquisition update a broken "
+        "yt-dlp on its own. Turn off on a managed or locked-down machine: "
+        "every problem is still reported, with the command that fixes it, "
+        "and nothing is downloaded or replaced without being asked.",
+    )
+    warmup_budget_seconds: float = Field(
+        default=20.0,
+        description="How long a server may spend importing the perception "
+        "stack (OpenCV, OCR, whisper) on its main thread before it starts "
+        "serving. Native extensions first imported on a worker thread can "
+        "deadlock on Windows; whatever the budget does not cover is imported "
+        "lazily as before. 0 skips the perception warm-up.",
+    )
+    mcp_foreground_wait_seconds: float = Field(
+        default=900.0,
+        description="How long a foreground watch_video call waits before it "
+        "hands the still-running job back as a job_id to poll with "
+        "get_status, rather than holding the call open indefinitely. 0 waits "
+        "for as long as the job takes.",
     )
 
     openrouter_api_key: SecretStr | None = None
@@ -141,6 +171,12 @@ class Settings(BaseSettings):
         default="anthropic", description="Provider for final answers and critiques."
     )
     vision_strong_model: str = Field(default="claude-sonnet-5")
+    vision_local_fallback: bool = Field(
+        default=True,
+        description="When the configured provider has no API key, answer with a "
+        "vision model already pulled into the local Ollama instead of from "
+        "retrieval alone. Nothing is downloaded, installed, or started.",
+    )
     # --- execution / egress policy -----------------------------------------
     offline: bool = Field(
         default=False,
@@ -189,6 +225,14 @@ class Settings(BaseSettings):
         "Existing indexes keep the model pinned in their meta — vectors from "
         "two models never mix. The big models want ~2 GB+ RAM: not for the "
         "8 GB reference machine.",
+    )
+    embedding_idle_seconds: float = Field(
+        default=300,
+        description="Release the embedding model after this many seconds "
+        "without a search or index write, and load it again on the next one "
+        "(a fraction of a second from the local cache). The model is most of "
+        "a server's memory: ~100 MB idle instead of ~680 MB. 0 keeps it "
+        "loaded for the life of the process.",
     )
     webhook_url: str | None = Field(
         default=None,

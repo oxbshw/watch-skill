@@ -429,9 +429,10 @@ def _tiers_for_policy(settings, confidence: float, target: float) -> list[str]:
     else:
         tiers = ["cheap"] if confidence >= target else ["cheap", "strong"]
     if policy == "offline_only":
+        from watch_skill.vision.resolve import resolve_tier  # noqa: PLC0415
+
         def local(tier: str) -> bool:
-            provider = (settings.vision_cheap_provider if tier == "cheap"
-                        else settings.vision_strong_provider)
+            provider = resolve_tier("cheap" if tier == "cheap" else "strong", settings).provider
             spec = PROVIDERS.get(provider)
             return spec is not None and spec.key_setting is None
         tiers = [t for t in tiers if local(t)]
@@ -441,12 +442,10 @@ def _tiers_for_policy(settings, confidence: float, target: float) -> list[str]:
 def _call_usd(settings, tier: str, call_tokens: int) -> float:
     """Estimated USD for one verify call at this tier's configured model."""
     from watch_skill.vision.registry import PROVIDERS, price_for
+    from watch_skill.vision.resolve import resolve_tier
 
-    provider, model = (
-        (settings.vision_cheap_provider, settings.vision_cheap_model)
-        if tier == "cheap"
-        else (settings.vision_strong_provider, settings.vision_strong_model)
-    )
+    resolved = resolve_tier("cheap" if tier == "cheap" else "strong", settings)
+    provider, model = resolved.provider, resolved.model
     if provider not in PROVIDERS:
         return 0.0
     return call_tokens / 1_000_000 * price_for(provider, model)

@@ -1,0 +1,48 @@
+name: Native
+
+# The Rust accelerators in native/. Their Rust unit tests run on every
+# platform, and a wheel is built per platform so the engine's own suite can
+# be run against the native path as well as the Python one. Publishing is not
+# done here: watch-skill-native ships with a release, by the release workflow.
+on:
+  push:
+    branches: [main]
+    paths: ["native/**", "src/watch_skill/native.py", ".github/workflows/native.yml"]
+  pull_request:
+    paths: ["native/**", "src/watch_skill/native.py", ".github/workflows/native.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust unit tests
+        working-directory: native
+        run: cargo test --no-default-features --lib
+      - uses: astral-sh/setup-uv@v7
+      - name: Build the wheel
+        working-directory: native
+        run: uvx --from "maturin>=1.9,<2" maturin build --release --out dist
+      - name: Engine tests against the native path
+        shell: bash
+        run: |
+          uv sync --extra standard
+          uv pip install native/dist/*.whl
+          uv run --no-sync pytest -q tests/test_native_accelerators.py tests/index
+      - uses: actions/upload-artifact@v5
+        with:
+          name: watch-skill-native-${{ matrix.os }}
+          path: native/dist/*.whl

@@ -1,0 +1,26 @@
+<!-- arec
+spec_version: 1.4
+profile: imported-context
+-->
+
+# Imported context: Postgres indexing talk
+
+## Metadata
+- Format: AREC (Agent Recording)
+- Spec version: 1.4
+- Source: https://www.youtube.com/watch?v=example
+- Provenance: compiled by an import tool
+- Duration: 42:10
+- Access: private
+- Completeness: transcript-only by design
+
+## How to use this bundle
+The transcript is the primary evidence. No frames were selected because the
+classifier found the narration self-contained.
+
+## Visual gaps
+- Transcript-only by design. No frames were extracted for this import, so this
+  document makes no claim about what appeared onscreen.
+
+## Transcript
+[00:00] Today we are looking at when a partial index actually helps.

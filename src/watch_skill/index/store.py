@@ -281,7 +281,14 @@ def _maybe_describe_scenes(conn: sqlite3.Connection, video_id: str) -> None:
     if not rows:
         return
     try:
-        model = get_vision("cheap", phase="index.describe_scenes")
+        # Named explicitly so the keyless local fallback does not apply: it is
+        # for answers, and describing every scene on a CPU model would make
+        # each watch minutes slower without anyone having asked for it.
+        settings = get_settings()
+        model = get_vision(
+            "cheap", provider=settings.vision_cheap_provider,
+            model=settings.vision_cheap_model, phase="index.describe_scenes",
+        )
         descriptions = model.describe_frames([Path(r["frame_path"]) for r in rows])
     except PolicyError as exc:
         print(f"[watch-skill] scene descriptions skipped ({exc.code})",

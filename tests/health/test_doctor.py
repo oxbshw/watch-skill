@@ -261,3 +261,26 @@ def test_server_command_never_points_into_a_venv(monkeypatch, tmp_path) -> None:
         lambda name: global_exe if name == "watch-skill" else None,
     )
     assert mod.server_command() == ("watch-skill", ["serve"])
+
+
+def test_a_portable_ffmpeg_install_names_the_source_it_came_from(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The incident log said "from gyan.dev" on every platform, including the
+    Macs and Linux machines that download from somewhere else entirely."""
+    recorded: list[str] = []
+    monkeypatch.setattr(doctor.binaries, "find_binary", lambda name: None)
+    monkeypatch.setattr(doctor, "_try_winget_ffmpeg", lambda: False)
+    monkeypatch.setattr(doctor, "_try_choco_ffmpeg", lambda: False)
+    monkeypatch.setattr(doctor.binaries, "_MACOS", True)
+    monkeypatch.setattr(doctor.binaries, "_WINDOWS", False)
+    monkeypatch.setattr(
+        doctor.binaries, "bootstrap_ffmpeg_portable",
+        lambda: (tmp_path / "ffmpeg", tmp_path / "ffprobe"),
+    )
+    monkeypatch.setattr(doctor, "record_incident", lambda kind, detail, **_: recorded.append(detail))
+
+    result = doctor.check_ffmpeg(fix=True)
+
+    assert result.status == "ok"
+    assert recorded == ["installed portable ffmpeg from ffmpeg.martin-riedl.de"]

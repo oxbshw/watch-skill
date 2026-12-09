@@ -34,6 +34,13 @@ that violates any of them is a security bug, not a feature:
 8. **Telemetry is permanently closed.** The channel exists in the policy so
    that it is denied by construction and an added integration cannot slip past
    it. Watch Skill sends no usage data.
+9. **An AREC document cannot make this machine fetch or read what it
+   names.** `import_arec` reads frames only from relative paths that resolve
+   inside the bundle, never fetches a remote frame URL, and does not read
+   diagnostics sections at all. `export_arec` names a local source by file
+   name only and drops credential-like URL parameters, so a shared bundle
+   carries neither the user's directory layout nor a signed link. Both are
+   tested in `tests/arec/test_arec.py`.
 
 ## Verification safety
 

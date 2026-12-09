@@ -19,7 +19,7 @@ then connect your client through the [agent matrix](agents/README.md).
 | Move over from claude-video | [Migration guide](migrate-from-claude-video.md) |
 | Build capture–critique–verify workflows | [THE LOOP](guides/the-loop.md) |
 | Apply Watch Skill to a job | [Use-case packs](packs/README.md) |
-| Extend or review the engine | [Architecture](architecture.md) and [decisions](DECISIONS.md) |
+| Extend or review the engine | [Architecture](architecture.md) |
 | Find contribution opportunities | [Roadmap](ROADMAP.md) and [contributing guide](../CONTRIBUTING.md) |
 
 ## Guides
@@ -59,8 +59,6 @@ Runnable counterparts live in the [example catalog](../examples/README.md).
 ### Architecture
 
 - [Architecture](architecture.md) — boundaries, data flow, and extension points.
-- [Engineering decisions](DECISIONS.md) — the trade-offs behind those boundaries,
-  with the measurements that settled them.
 
 ### Browser and verification
 
@@ -74,7 +72,7 @@ Runnable counterparts live in the [example catalog](../examples/README.md).
 
 ### Interfaces
 
-- [MCP tools](tools/README.md) — all 39 tools and their REST/CLI twins.
+- [MCP tools](tools/README.md) — all 43 tools and their REST/CLI twins.
 - [Configuration](configuration.md) — the source of truth for `WATCHSKILL_*`
   settings.
 

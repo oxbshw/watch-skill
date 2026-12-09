@@ -40,6 +40,9 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("WATCHSKILL_VISION_BATCH_SIZE", "8")
     monkeypatch.setenv("WATCHSKILL_OLLAMA_NUM_CTX", "2048")
     monkeypatch.setenv("WATCHSKILL_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    # A developer's running Ollama must not decide which model a test talks
+    # to; tests of the local fallback turn it back on against a fake server.
+    monkeypatch.setenv("WATCHSKILL_VISION_LOCAL_FALLBACK", "false")
     # And pin where transcription runs, for the same reason and a sharper one.
     # Both of these auto-select from the machine, so the offline suite ran
     # `large-v3` on CUDA where a GPU was present and `tiny` on the processor

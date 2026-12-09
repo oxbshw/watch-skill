@@ -17,8 +17,7 @@ The moving parts, all automatic:
 - **Per-script OCR models.** The bundled RapidOCR model covers
   Latin/Chinese/Japanese; Arabic, Cyrillic, Korean, and Devanagari models
   auto-download once into `~/.watch-skill/models/ocr/` when a video's
-  language calls for them (benchmarks per script in
-  [DECISIONS.md](../DECISIONS.md)).
+  language calls for them (each picked by a per-script benchmark).
 - **Normalization-folded search.** Arabic hamza variants, alef maqsura, ta
   marbuta, and diacritics are folded at index *and* query time, so
   `مصر` matches `مِصر`. CJK text is character-segmented for substring

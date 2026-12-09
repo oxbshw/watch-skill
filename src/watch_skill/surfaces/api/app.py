@@ -86,6 +86,18 @@ class WatchRequest(BaseModel):
     inline_frames: int = Field(default=0, ge=0, le=12, description="How many frames to inline as base64.")
 
 
+class ArecExportRequest(BaseModel):
+    """POST /v1/videos/{video}/arec body."""
+
+    out_dir: str | None = Field(default=None, description="Bundle directory; default under the data dir.")
+
+
+class ArecImportRequest(BaseModel):
+    """POST /v1/arec/import body."""
+
+    path: str = Field(description="A local .arec file or a bundle directory holding recording.arec.")
+
+
 class AskRequest(BaseModel):
     """POST /v1/ask body."""
 
@@ -156,11 +168,16 @@ def create_app() -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     @app.post("/v1/doctor", tags=["system"])
-    def doctor(fix: bool = Query(default=True)) -> dict[str, Any]:
-        """Full dependency check; auto-remediates fixable issues when fix=true."""
+    def doctor(fix: bool | None = Query(default=None)) -> dict[str, Any]:
+        """Full dependency check; auto-remediates fixable issues when fix=true.
+
+        Left unset, ``fix`` follows the ``self_repair`` setting, so an operator
+        who turned self-repair off is not overridden by a client's default.
+        """
+        from watch_skill.config import get_settings
         from watch_skill.health.doctor import run_doctor
 
-        return run_doctor(fix=fix).to_dict()
+        return run_doctor(fix=get_settings().self_repair if fix is None else fix).to_dict()
 
     @app.post("/v1/watch", tags=["video"])
     def watch_video(req: WatchRequest) -> dict[str, Any]:
@@ -220,6 +237,42 @@ def create_app() -> FastAPI:
         payload = result.to_dict()
         payload["frames"] = _frame_payload(result.frames, req.inline_frames)
         return payload
+
+    @app.post("/v1/videos/{video}/arec", tags=["video"])
+    def export_arec(video: str, body: ArecExportRequest | None = None) -> dict[str, Any]:
+        """Write an AREC 1.4 bundle for an indexed video."""
+        from pathlib import Path
+
+        from watch_skill.arec import export_arec as export
+
+        out_dir = body.out_dir if body else None
+        try:
+            return export(video, out_dir=Path(out_dir) if out_dir else None).to_dict()
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/v1/arec/import", tags=["video"])
+    def import_arec(body: ArecImportRequest) -> dict[str, Any]:
+        """Index a local AREC document or bundle directory."""
+        from watch_skill.arec import import_arec as run_import
+
+        try:
+            return run_import(body.path).to_dict()
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+
+    @app.get("/v1/videos/{video}/writeup", tags=["video"])
+    def writeup(
+        video: str,
+        kind: str = Query(default="notes", description="notes | how-to | sop | pr-description"),
+    ) -> dict[str, Any]:
+        """A timestamped write-up of an indexed video, built from the index."""
+        from watch_skill.extract.writeup import extract_writeup
+
+        try:
+            return {"video": video, "kind": kind, "markdown": extract_writeup(video, kind=kind)}
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
 
     @app.get("/v1/videos/{video}/freshness", tags=["video"])
     def freshness(video: str) -> dict[str, Any]:
@@ -366,15 +419,9 @@ def create_app() -> FastAPI:
     @app.get("/v1/plan", tags=["system"])
     def plan(frames: int = 0, tier: str = "strong") -> dict[str, Any]:
         """The effective policy and what a run would send, before it runs."""
-        from watch_skill.policy import execution_plan
+        from watch_skill.vision.resolve import plan_for_tier
 
-        settings = get_settings()
-        provider = (settings.vision_cheap_provider if tier == "cheap"
-                    else settings.vision_strong_provider)
-        model = (settings.vision_cheap_model if tier == "cheap"
-                 else settings.vision_strong_model)
-        return execution_plan(phase=f"vision.{tier}", provider=provider,
-                              model=model, frames=frames)
+        return plan_for_tier("cheap" if tier == "cheap" else "strong", frames=frames)
 
     @app.post("/v1/verify", tags=["verify"])
     def verify(req: VerifyRequest) -> dict[str, Any]:
@@ -429,6 +476,30 @@ def create_app() -> FastAPI:
             "segments": ctx.segments,
             "ocr": ctx.ocr,
             "frames": _frame_payload([f["frame_path"] for f in ctx.frames], inline_frames),
+        }
+
+    @app.get("/v1/videos/{video}/contact-sheet", tags=["video"])
+    def contact_sheet(
+        video: str,
+        start: str | None = Query(default=None, description="SS, MM:SS, or HH:MM:SS."),
+        end: str | None = Query(default=None, description="SS, MM:SS, or HH:MM:SS."),
+        columns: int = Query(default=4, ge=1, le=8),
+        rows: int = Query(default=4, ge=1, le=8),
+        inline_frames: int = Query(default=0, ge=0, le=12),
+    ) -> dict[str, Any]:
+        """Time-labelled grids of an indexed video's frames."""
+        from watch_skill.index.sheets import contact_sheets
+
+        try:
+            result = contact_sheets(
+                video, start=parse_time(start) if start else None,
+                end=parse_time(end) if end else None, columns=columns, rows=rows,
+            )
+        except WatchSkillError as exc:
+            raise _http_error(exc) from exc
+        return {
+            **result.to_dict(),
+            "images": _frame_payload([str(s.path) for s in result.sheets], inline_frames),
         }
 
     @app.get("/v1/search", tags=["video"])

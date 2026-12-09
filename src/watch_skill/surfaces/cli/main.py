@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import typer
@@ -78,19 +79,41 @@ def _render_report(report) -> None:
 
 @app.command()
 def doctor(
-    fix: bool = typer.Option(True, "--fix/--no-fix", help="Auto-remediate fixable issues."),
+    fix: bool | None = typer.Option(
+        None, "--fix/--no-fix",
+        help="Auto-remediate fixable issues (default: the self_repair setting, on "
+        "unless WATCHSKILL_SELF_REPAIR=false).",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON to stdout."),
 ) -> None:
     """Check (and self-heal) dependencies: ffmpeg, yt-dlp, deno, disk, GPU, API keys."""
+    from watch_skill.config import get_settings
     from watch_skill.health.doctor import run_doctor
 
-    report = run_doctor(fix=fix)
+    report = run_doctor(fix=get_settings().self_repair if fix is None else fix)
     if as_json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         _render_report(report)
     if not report.ok:
         raise typer.Exit(code=1) from None
+
+
+def _progress_printer() -> Callable[[str, float], None]:
+    """One stderr line per phase change.
+
+    A long video sat silent for minutes, which read as a hang; stdout stays
+    the report alone so an agent parsing it sees no change.
+    """
+    last: list[str] = []
+
+    def report(phase: str, fraction: float) -> None:
+        if last and last[-1] == phase:
+            return
+        last.append(phase)
+        _console.print(f"[dim][{round(fraction * 100):3d}%][/dim] {_plain(phase)}")
+
+    return report
 
 
 @app.command()
@@ -139,6 +162,9 @@ def watch(
         None,
         "--detail",
         help="Frame-budget preset: transcript | efficient | balanced | token-burner.",
+    ),
+    quiet: bool = typer.Option(
+        False, "--quiet", "-q", help="No progress lines on stderr."
     ),
 ) -> None:
     """Watch a video: acquire -> scenes -> frames -> OCR -> transcript -> report."""
@@ -195,6 +221,7 @@ def watch(
             duration_cap=duration,
             out_dir=Path(out_dir) if out_dir else None,
             use_cache=not no_cache,
+            on_progress=None if quiet else _progress_printer(),
         )
     except WatchSkillError as exc:
         _console.print(f"[red]error:[/red] {_plain(exc)}")
@@ -203,6 +230,8 @@ def watch(
     if index and result.perception is not None:
         from watch_skill.index import index_watch_result
 
+        if not quiet:
+            _console.print("[dim][ 95%][/dim] indexing for search")
         video_id = index_watch_result(result)
         print(f"> **Indexed:** video_id `{video_id}` — follow up with `watch-skill ask {video_id} ...`\n")
     if question:
@@ -301,6 +330,73 @@ def ask(
     print(f"~{answer.tokens_saved_estimate} tokens saved vs raw-frame injection")
 
 
+@app.command("contact-sheet")
+def contact_sheet(
+    video: str = typer.Argument(..., help="video_id or the original source URL/path."),
+    start: str | None = typer.Option(None, "--start", help="Range start (SS, MM:SS, HH:MM:SS)."),
+    end: str | None = typer.Option(None, "--end", help="Range end (SS, MM:SS, HH:MM:SS)."),
+    columns: int = typer.Option(4, "--columns", min=1, max=8),
+    rows: int = typer.Option(4, "--rows", min=1, max=8),
+    as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON to stdout."),
+) -> None:
+    """Time-labelled frame grids of an indexed video, one image per sheet."""
+    from watch_skill.errors import WatchSkillError
+    from watch_skill.index.sheets import contact_sheets
+    from watch_skill.perceive.budget import format_time, parse_time
+
+    try:
+        result = contact_sheets(
+            video, start=parse_time(start), end=parse_time(end), columns=columns, rows=rows,
+        )
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    if as_json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return
+    print(f"{result.frame_count} frames of {result.video_id} on {len(result.sheets)} sheet(s):")
+    for sheet in result.sheets:
+        print(
+            f"- {format_time(sheet.timestamps[0])} -> {format_time(sheet.timestamps[-1])}: "
+            f"`{sheet.path}`"
+        )
+
+
+@app.command("export-arec")
+def export_arec(
+    video: str = typer.Argument(..., help="video_id or the original source URL/path."),
+    out: str | None = typer.Option(None, "--out", help="Bundle directory (default: under the data dir)."),
+) -> None:
+    """Write an AREC 1.4 bundle (recording.arec + frames) for an indexed video."""
+    from pathlib import Path
+
+    from watch_skill.arec import export_arec as export
+    from watch_skill.errors import WatchSkillError
+
+    try:
+        result = export(video, out_dir=Path(out) if out else None)
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+
+
+@app.command("import-arec")
+def import_arec(
+    path: str = typer.Argument(..., help="A .arec file, or a bundle directory with recording.arec."),
+) -> None:
+    """Index an AREC recording from disk so ask/search/moment work on it."""
+    from watch_skill.arec import import_arec as run_import
+    from watch_skill.errors import WatchSkillError
+
+    try:
+        result = run_import(path)
+    except WatchSkillError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
+    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+
+
 @app.command()
 def freshness(
     video: str = typer.Argument(..., help="video_id or the original source URL/path."),
@@ -330,17 +426,10 @@ def plan(
     tier: str = typer.Option("strong", "--tier", help="cheap | strong."),
 ) -> None:
     """Print the effective policy and what a run would send, before it runs."""
-    from watch_skill.config import get_settings
-    from watch_skill.policy import execution_plan
+    from watch_skill.vision.resolve import plan_for_tier
 
-    settings = get_settings()
-    provider = (settings.vision_cheap_provider if tier == "cheap"
-                else settings.vision_strong_provider)
-    model = (settings.vision_cheap_model if tier == "cheap"
-             else settings.vision_strong_model)
     print(json.dumps(
-        execution_plan(phase=f"vision.{tier}", provider=provider, model=model,
-                       frames=frames),
+        plan_for_tier("cheap" if tier == "cheap" else "strong", frames=frames),
         indent=2, ensure_ascii=False,
     ))
 
@@ -807,6 +896,36 @@ def notes(
     markdown = render_notes(
         document, frames_relative_to=write.parent if write is not None else None
     )
+    if write is not None:
+        write.parent.mkdir(parents=True, exist_ok=True)
+        write.write_text(markdown, encoding="utf-8")
+        print(f"written: {write}")
+    else:
+        print(markdown)
+
+
+@app.command()
+def writeup(
+    video: str = typer.Argument(..., help="video_id or the source you watched."),
+    kind: str = typer.Option(
+        "how-to", "--kind", help="how-to | sop | pr-description | notes."
+    ),
+    write: Path | None = typer.Option(
+        None, "--write", help="Write the markdown here instead of printing it."
+    ),
+) -> None:
+    """A how-to, SOP or PR description from a watched video, every line timestamped."""
+    from watch_skill.errors import WatchSkillError
+    from watch_skill.extract.writeup import extract_writeup
+
+    try:
+        markdown = extract_writeup(
+            video, kind=kind, frames_relative_to=write.parent if write is not None else None
+        )
+    except WatchSkillError as exc:
+        _console.print(f"[red]error:[/red] {_plain(exc)}")
+        print(json.dumps(exc.to_dict(), indent=2))
+        raise typer.Exit(code=1) from None
     if write is not None:
         write.parent.mkdir(parents=True, exist_ok=True)
         write.write_text(markdown, encoding="utf-8")

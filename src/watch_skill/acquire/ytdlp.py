@@ -291,6 +291,16 @@ def download(url: str, out_dir: Path, audio_only: bool = False) -> dict[str, Any
         stderr_tail = str(exc.details.get("stderr_tail", ""))
         if not is_breakage(stderr_tail):
             raise
+        from watch_skill.config import get_settings  # noqa: PLC0415
+
+        if not get_settings().self_repair:
+            raise AcquisitionError(
+                "yt-dlp's extractor for this site is broken, and self-repair is off",
+                code="acquire.ytdlp_breakage",
+                fix="update yt-dlp (`yt-dlp -U`, or `watch-skill doctor --fix`) and "
+                    "retry; WATCHSKILL_SELF_REPAIR=true lets this happen on its own",
+                details=exc.details,
+            ) from exc
         record_incident(
             "ytdlp_breakage", "extractor breakage detected — self-updating", url=url
         )

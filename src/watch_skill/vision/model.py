@@ -147,8 +147,19 @@ def get_vision(
 
     ``phase`` labels the spend in the run ledger, so a cost report can say
     which part of the system spent the money instead of reporting one total.
+
+    With no override and no key for the configured provider, a vision model
+    already pulled into the local Ollama answers instead (``vision.resolve``).
+    Naming the provider and model opts out of that.
     """
     settings = get_settings()
+    if provider is None and model is None:
+        from watch_skill.vision.resolve import resolve_tier  # noqa: PLC0415
+
+        resolved = resolve_tier(tier)
+        return ClientVisionModel(
+            VisionClient(provider=resolved.provider, model=resolved.model, phase=phase)
+        )
     if tier == "cheap":
         resolved_provider = provider or settings.vision_cheap_provider
         resolved_model = model or settings.vision_cheap_model

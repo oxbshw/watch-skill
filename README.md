@@ -77,6 +77,11 @@ values, SQL results, HTTP responses and DOM state, and report *passed*,
 *failed*, *unverified* or *inconclusive* — four answers, because three of them
 are not the same as "no".
 
+It hands its work on, too: how-tos, SOPs and PR descriptions where every
+line carries its timestamp, and [AREC](https://arecformat.org/spec) bundles
+that any AREC reader can open. It also imports AREC recordings into the
+same index.
+
 Any agent can use it: **MCP**, a **CLI**, or a **REST** API.
 
 </td>
@@ -131,10 +136,17 @@ retrieval and MCP; add `[ocr]` to read on-screen text, `[whisper]` for local
 transcription when a source has no captions, `[loop]` for the browser, or take
 `[all]`. `watch-skill doctor` names the exact command for whatever is missing.
 
+**No API key is needed.** Inside an agent, the agent is the vision model: the
+engine hands it timestamped frames, contact sheets and transcript, and it
+reads them itself. Outside one, `ask` answers from retrieval alone, or, if a
+local Ollama already has a vision model pulled (`ollama pull qwen2.5vl:3b`),
+writes the answer with that model, on your machine and for free.
+`watch-skill doctor` says which of the two you have.
+
 Wire it into any MCP client — `[standard]` includes the server:
 
 ```bash
-watch-skill serve              # stdio MCP server, 39 tools
+watch-skill serve              # stdio MCP server, 43 tools
 ```
 
 Or install the skills into 25+ agents at once:
@@ -636,7 +648,7 @@ the right thing are not the same claim.
 
 More: **[architecture](docs/architecture.md)** ·
 **[verification](docs/verification.md)** ·
-**[the 39 tools](docs/tools/README.md)**.
+**[the 43 tools](docs/tools/README.md)**.
 
 ---
 
@@ -707,7 +719,7 @@ Trade-offs against the alternatives: **[comparison](docs/comparison.md)**.
 | [Getting started](docs/getting-started.md) | Install, first watch, first agent connection |
 | [Install and upgrade](workspace/docs/install-and-upgrade.md) | Both products, optional extras, compatibility policy |
 | [Configuration](docs/configuration.md) | Settings, providers, storage locations |
-| [Tool reference](docs/tools/README.md) | All 39 MCP tools and their REST/CLI counterparts |
+| [Tool reference](docs/tools/README.md) | All 43 MCP tools and their REST/CLI counterparts |
 | [Verification](docs/verification.md) | Contracts, the fourteen check types, assurance levels |
 | [Architecture](docs/architecture.md) | Boundaries, data flow, extension points |
 | [Agent matrix](docs/agents/README.md) | Per-client setup and how far each is verified |
@@ -721,7 +733,7 @@ Trade-offs against the alternatives: **[comparison](docs/comparison.md)**.
 [releasing](workspace/docs/releasing.md) ·
 [platform support](workspace/docs/platform-support.md)
 
-Three tool counts, because they answer different questions: **39** MCP tools
+Three tool counts, because they answer different questions: **43** MCP tools
 from `watch-skill serve`, **22** `watch_*` tools added to an agent inside
 DeepWatch, **47** tools that agent is offered in total.
 
@@ -765,9 +777,8 @@ written or recorded something, open a pull request adding it there.
 
 Issues and pull requests welcome. **[CONTRIBUTING.md](CONTRIBUTING.md)** has the
 twenty-minute path: what to install, which gate to run, and how the commit
-messages are shaped. Security policy: **[SECURITY.md](SECURITY.md)**. Design
-decisions and their reasons: **[DECISIONS.md](docs/DECISIONS.md)** and
-**[ROADMAP.md](docs/ROADMAP.md)**.
+messages are shaped. Security policy: **[SECURITY.md](SECURITY.md)**. Where it
+is going: **[ROADMAP.md](docs/ROADMAP.md)**.
 
 <div align="center">
 <br>

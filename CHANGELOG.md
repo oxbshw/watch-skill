@@ -1307,8 +1307,7 @@ model, an empty description, and a judge that could not be called.
   scaling linearly to 218 ms at 100k. sqlite-vec is also still 0.1.9 with no
   stated development status, and the roadmap's own condition was "adopt once
   it stabilizes". The real scaling problem in that table is ~2 KB per vector
-  (a 100k library is a 200 MB file), so narrower storage comes first. Full
-  table in [DECISIONS](docs/DECISIONS.md).
+  (a 100k library is a 200 MB file), so narrower storage comes first.
 - **The MCP 2026-07-28 revision is a release candidate**, and adopting one
   ahead of `fastmcp` would mean forking the transport. Its three
   deprecations — Roots, Sampling, Logging — turn out not to touch this

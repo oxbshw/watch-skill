@@ -108,6 +108,21 @@ def capture_revision(video_path: Path, target: str) -> Revision:
     )
 
 
+def arec_revision(arec_path: Path, spec_version: str, profile: str) -> Revision:
+    """Identity for an imported AREC document: the document's own bytes.
+
+    Editing the file is a new revision, exactly as re-encoding a video is,
+    and the stat fingerprint lets a later read notice the edit.
+    """
+    path = Path(arec_path)
+    return make_revision(
+        content_digest=digest_file(path),
+        fingerprint=local_fingerprint(path),
+        origin={"kind": "arec", "spec_version": spec_version or None,
+                "profile": profile or None, "acquirer": "arec"},
+    )
+
+
 def live_revision(target: str, marker: str) -> Revision:
     """Identity for content whose bytes cannot be hashed (an open stream).
 

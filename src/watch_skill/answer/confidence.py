@@ -16,7 +16,7 @@ from watch_skill.index.retrieval import Hit
 
 AGREEMENT_WINDOW_SECONDS = 6.0
 
-# Calibrated on measured hybrid scores (see docs/DECISIONS.md, v0.6 audit):
+# Calibrated on measured hybrid scores (v0.6 audit):
 # a genuine match tops ~0.9 with a ~0.29 margin over the runner-up; a fluent
 # but ABSENT question still tops ~0.59 (stop-word bm25 + generic cosine) yet
 # its margin collapses to ~0.02. Margin is therefore the dominant signal.

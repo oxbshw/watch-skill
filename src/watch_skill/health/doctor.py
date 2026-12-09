@@ -193,7 +193,9 @@ def check_ffmpeg(fix: bool = True) -> CheckResult:
             continue
     try:
         ffmpeg_path, _ = binaries.bootstrap_ffmpeg_portable()
-        record_incident("bootstrap", "installed portable ffmpeg from gyan.dev")
+        record_incident(
+            "bootstrap", f"installed portable ffmpeg from {binaries.portable_ffmpeg_source()}"
+        )
         return CheckResult(
             "ffmpeg", "ok", f"portable ffmpeg at {ffmpeg_path}", fix_applied="portable-zip"
         )
@@ -639,6 +641,38 @@ def check_api_keys() -> CheckResult:
     )
 
 
+def check_answer_model() -> CheckResult:
+    """Which model will write answers, said before anyone asks a question.
+
+    Answering from retrieval alone is a working mode, not a failure, so this
+    is never more than informational; what it adds is the one command that
+    would make answers model-written without a key.
+    """
+    from watch_skill.health.vision_setup import recommend_ollama_model  # noqa: PLC0415
+    from watch_skill.vision.resolve import resolve_tier  # noqa: PLC0415
+
+    resolved = resolve_tier("strong")
+    if resolved.local_fallback:
+        return CheckResult(
+            "answer-model", "ok",
+            f"no key for the configured provider — answers use {resolved.model} "
+            "from the local Ollama, free and on this machine",
+        )
+    from watch_skill.vision.resolve import has_key  # noqa: PLC0415
+
+    if has_key(resolved.provider):
+        return CheckResult(
+            "answer-model", "ok", f"answers use {resolved.provider}:{resolved.model}",
+        )
+    return CheckResult(
+        "answer-model", "ok",
+        "no answer model: questions are answered from transcript, OCR and frame "
+        "retrieval alone, which is enough inside an agent that reads the frames "
+        "itself. For model-written answers with no key, install Ollama and run "
+        f"`ollama pull {recommend_ollama_model()}`",
+    )
+
+
 # Optional tiers, the import that proves each one, and what you lose without
 # it. Keeping this table here means a light install can explain itself
 # instead of failing later with a raw ModuleNotFoundError.
@@ -745,6 +779,49 @@ def check_ocr_gap_scripts(fix: bool = True) -> CheckResult:
     )
 
 
+def check_whisper_decode() -> CheckResult:
+    """Decode a real clip through the path local whisper uses.
+
+    "faster-whisper is importable" said nothing about whether it could read
+    audio: on Windows with PyAV 19 every decode raised, and this report stayed
+    green until the first uncaptioned video came back without a transcript.
+    So the probe runs the decoder for real, on a second of silence built in
+    memory. It only looks the whisper package up rather than importing it:
+    `doctor` also runs as an MCP tool on a worker thread, which is exactly
+    where a first native import can deadlock.
+    """
+    import importlib.util  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    if importlib.util.find_spec("faster_whisper") is None:
+        return CheckResult(
+            "whisper-decode", "ok",
+            "whisper extra not installed — videos without captions need it "
+            '(pip install "watch-skill[whisper]") or cloud STT',
+        )
+    from watch_skill.errors import TranscriptionError  # noqa: PLC0415
+    from watch_skill.transcribe.pcm import SAMPLE_RATE, decode_audio, silent_wav  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory(prefix="watch-skill-probe-") as scratch:
+        probe = Path(scratch) / "probe.wav"
+        probe.write_bytes(silent_wav(1.0))
+        try:
+            samples = decode_audio(probe)
+        except TranscriptionError as exc:
+            return CheckResult(
+                "whisper-decode", "warn",
+                f"local whisper cannot decode audio: {exc} — {exc.fix}",
+            )
+    if abs(len(samples) - SAMPLE_RATE) > SAMPLE_RATE // 10:
+        return CheckResult(
+            "whisper-decode", "warn",
+            f"local whisper decode returned {len(samples)} samples for a one-second "
+            f"clip (expected about {SAMPLE_RATE}) — run `watch-skill doctor` after "
+            "updating ffmpeg",
+        )
+    return CheckResult("whisper-decode", "ok", "local whisper decodes audio through ffmpeg")
+
+
 def run_doctor(fix: bool = True) -> DoctorReport:
     """Run every check; when ``fix`` is set, remediate what we can en route."""
     report = DoctorReport()
@@ -761,7 +838,9 @@ def run_doctor(fix: bool = True) -> DoctorReport:
     report.checks.append(check_ocr_models())
     report.checks.append(check_ocr_gap_scripts(fix=fix))
     report.checks.append(check_model_files(fix=fix))
+    report.checks.append(check_whisper_decode())
     report.checks.append(check_index_integrity(fix=fix))
     report.checks.append(check_local_vision(fix=fix))
     report.checks.append(check_api_keys())
+    report.checks.append(check_answer_model())
     return report

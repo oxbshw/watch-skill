@@ -1,8 +1,7 @@
 # Working on Watch Skill
 
 Read this before changing anything. It is the short version of
-[CONTRIBUTING.md](CONTRIBUTING.md) and the rules in
-[docs/DECISIONS.md](docs/DECISIONS.md).
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What this project is
 

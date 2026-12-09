@@ -6,6 +6,8 @@ fenced timestamped transcript. Agents already know how to consume this.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from watch_skill.perceive.budget import format_time
 from watch_skill.watch import WatchResult
 
@@ -46,6 +48,7 @@ def _frames_lines(result: WatchResult) -> list[str]:
         f"candidates ({perception.engine} engine, {perception.scene_count} scenes, "
         f"{perception.deduped_count} near-duplicates dropped)"
     )
+    lines += _coverage_lines(result)
     ocr_frames = sum(1 for f in perception.frames if f.ocr_blocks)
     if ocr_frames:
         lines.append(f"- **OCR:** on-screen text found in {ocr_frames} frames (inline below)")
@@ -66,6 +69,35 @@ def _frames_lines(result: WatchResult) -> list[str]:
                 snippet = snippet[:157] + "..."
             line += f"\n  - OCR: {snippet}"
         lines.append(line)
+    return lines
+
+
+_GAPS_SHOWN = 5
+
+
+def _coverage_lines(result: WatchResult) -> list[str]:
+    """What the frames did not look at, said before the reader assumes otherwise."""
+    perception = result.perception
+    if perception is None or perception.coverage_max_gap_seconds <= 0:
+        return []
+    limit = perception.coverage_max_gap_seconds
+    gaps = perception.coverage_gaps
+    if not gaps:
+        return [f"- **Coverage:** no stretch longer than {limit:g}s without a frame"]
+    unseen = sum(gap.seconds for gap in gaps)
+    lines = [
+        f"- **Coverage gaps:** {len(gaps)} stretch(es) longer than {limit:g}s have no "
+        f"frame ({unseen:.0f}s in all). Claims about them rest on the transcript "
+        "alone; re-run focused (`--start/--end`) or raise `--max-frames` to see them."
+    ]
+    for gap in sorted(gaps, key=lambda g: g.seconds, reverse=True)[:_GAPS_SHOWN]:
+        cuts = (
+            f", {gap.unsampled_scene_cuts} scene cut(s) unseen"
+            if gap.unsampled_scene_cuts else ""
+        )
+        lines.append(f"  - {format_time(gap.start)} -> {format_time(gap.end)}{cuts}")
+    if len(gaps) > _GAPS_SHOWN:
+        lines.append(f"  - ... and {len(gaps) - _GAPS_SHOWN} more")
     return lines
 
 
@@ -104,5 +136,21 @@ def render_report(result: WatchResult) -> str:
         ]
 
     lines += _transcript_lines(result)
-    lines += ["", "---", f"_Work dir: `{result.work_dir}` — frames live here._"]
+    lines += ["", "---", _location_line(result)]
     return "\n".join(lines)
+
+
+def _location_line(result: WatchResult) -> str:
+    """Where the frames are, which after indexing is not the work dir.
+
+    Indexing moves the kept frames into the data directory, and the report
+    used to say they lived in the scratch directory regardless -- so the one
+    path a reader would open was the one that no longer held them.
+    """
+    frames = result.perception.frames if result.perception else []
+    if not frames:
+        return f"_Work dir: `{result.work_dir}`._"
+    frame_dir = Path(frames[0].path).parent
+    if frame_dir.resolve() == Path(result.work_dir).resolve():
+        return f"_Work dir: `{result.work_dir}` — frames live here._"
+    return f"_Frames: `{frame_dir}` · scratch work dir: `{result.work_dir}`._"

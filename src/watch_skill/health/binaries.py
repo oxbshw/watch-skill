@@ -23,14 +23,18 @@ YT_DLP_RELEASE_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/
 FFMPEG_PORTABLE_ZIP_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 
 # Static builds for the platforms gyan.dev does not cover. BtbN publishes
-# self-contained Linux tarballs on a stable "latest" tag; evermeet.cx is the
-# long-standing source for notarized macOS binaries and ships ffmpeg and
-# ffprobe as separate downloads.
+# self-contained Linux tarballs on a stable "latest" tag. For macOS,
+# evermeet.cx removed the download API this used (410 Gone) and only ever
+# built for Intel; ffmpeg.martin-riedl.de builds release ffmpeg and ffprobe
+# for both CPUs, behind a stable "latest" link that redirects to a versioned
+# file with its SHA-256 published beside it.
 FFMPEG_LINUX_TARBALL_URL = (
     "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/"
     "ffmpeg-master-latest-{arch}-gpl.tar.xz"
 )
-FFMPEG_MACOS_ZIP_URL = "https://evermeet.cx/ffmpeg/getrelease/{tool}/zip"
+FFMPEG_MACOS_ZIP_URL = (
+    "https://ffmpeg.martin-riedl.de/redirect/latest/macos/{arch}/release/{tool}.zip"
+)
 
 _WINDOWS = sys.platform == "win32"
 _MACOS = sys.platform == "darwin"
@@ -163,12 +167,92 @@ def _bootstrap_ffmpeg_linux(bin_dir: Path) -> tuple[Path, Path]:
     return found["ffmpeg"], found["ffprobe"]  # type: ignore[return-value]
 
 
+def _macos_arch_tag() -> str:
+    """The build host's name for this Mac's CPU."""
+    machine = platform.machine().lower()
+    if machine in ("arm64", "aarch64"):
+        return "arm64"
+    if machine in ("x86_64", "amd64"):
+        return "amd64"
+    raise DependencyError(
+        f"no portable ffmpeg build for {machine}",
+        code="health.unsupported_platform",
+        fix="install ffmpeg with Homebrew: brew install ffmpeg",
+    )
+
+
+def _resolve_redirect(url: str) -> str:
+    """Where a "latest" link points now, so the checksum beside it can be found."""
+    import httpx
+
+    try:
+        resp = httpx.get(url, follow_redirects=False, timeout=60.0)
+        if resp.is_redirect:
+            return str(httpx.URL(url).join(resp.headers["location"]))
+        resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise DependencyError(
+            f"download failed for {url}: {exc}",
+            code="health.download_failed",
+            fix="check network connectivity and retry `watch-skill doctor`",
+            details={"url": url},
+        ) from exc
+    return url
+
+
+def _fetch_text(url: str) -> str:
+    import httpx
+
+    try:
+        resp = httpx.get(url, follow_redirects=True, timeout=60.0)
+        resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise DependencyError(
+            f"download failed for {url}: {exc}",
+            code="health.download_failed",
+            fix="check network connectivity and retry `watch-skill doctor`",
+            details={"url": url},
+        ) from exc
+    return resp.text
+
+
+def _verify_sha256(path: Path, checksum_url: str) -> None:
+    """Refuse a download whose published SHA-256 is missing or does not match."""
+    import hashlib
+
+    try:
+        published = _fetch_text(checksum_url).split()
+    except DependencyError as exc:
+        path.unlink(missing_ok=True)
+        raise DependencyError(
+            f"no checksum could be read for {path.name}: {exc}",
+            code="health.checksum_unavailable",
+            fix="retry `watch-skill doctor`, or install ffmpeg with Homebrew: "
+            "brew install ffmpeg",
+            details={"url": checksum_url},
+        ) from exc
+    expected = published[0].lower() if published else ""
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if expected != actual:
+        path.unlink(missing_ok=True)
+        raise DependencyError(
+            f"{path.name} does not match its published SHA-256",
+            code="health.checksum_mismatch",
+            fix="retry `watch-skill doctor`; if it fails again, install ffmpeg "
+            "with Homebrew: brew install ffmpeg",
+            details={"url": checksum_url, "expected": expected, "actual": actual},
+        )
+
+
 def _bootstrap_ffmpeg_macos(bin_dir: Path) -> tuple[Path, Path]:
-    """Fetch ffmpeg and ffprobe from evermeet.cx (one zip each)."""
+    """Fetch ffmpeg and ffprobe for this Mac's CPU, each checked by SHA-256."""
+    arch = _macos_arch_tag()
     paths: dict[str, Path] = {}
     for tool in ("ffmpeg", "ffprobe"):
         zip_path = bin_dir / f"{tool}.zip"
-        _download_file(FFMPEG_MACOS_ZIP_URL.format(tool=tool), zip_path)
+        url = _resolve_redirect(FFMPEG_MACOS_ZIP_URL.format(arch=arch, tool=tool))
+        _download_file(url, zip_path)
+        _verify_sha256(zip_path, url + ".sha256")
         try:
             with zipfile.ZipFile(zip_path) as zf:
                 member = next(
@@ -190,13 +274,22 @@ def _bootstrap_ffmpeg_macos(bin_dir: Path) -> tuple[Path, Path]:
     return paths["ffmpeg"], paths["ffprobe"]
 
 
+def portable_ffmpeg_source() -> str:
+    """Where :func:`bootstrap_ffmpeg_portable` downloads from on this platform."""
+    if _MACOS:
+        return "ffmpeg.martin-riedl.de"
+    if not _WINDOWS:
+        return "BtbN/FFmpeg-Builds"
+    return "gyan.dev"
+
+
 def bootstrap_ffmpeg_portable() -> tuple[Path, Path]:
     """Download a self-contained ffmpeg + ffprobe into the managed bin dir.
 
-    Returns (ffmpeg_path, ffprobe_path). Each platform needs its own source:
-    gyan.dev for Windows, BtbN's static tarballs for Linux, evermeet.cx for
-    macOS. This used to be Windows-only, which meant `doctor` failed outright
-    on the two platforms most contributors are on.
+    Returns (ffmpeg_path, ffprobe_path). Each platform needs its own source,
+    named by :func:`portable_ffmpeg_source`. This used to be Windows-only,
+    which meant `doctor` failed outright on the two platforms most
+    contributors are on.
     """
     bin_dir = managed_bin_dir(create=True)
     if _MACOS:

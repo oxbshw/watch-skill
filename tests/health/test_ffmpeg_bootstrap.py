@@ -115,24 +115,99 @@ def test_an_unknown_cpu_says_so(monkeypatch) -> None:
     assert "riscv64" in str(exc.value)
 
 
-def test_macos_fetches_ffmpeg_and_ffprobe_separately(bin_dir, monkeypatch) -> None:
-    """evermeet.cx ships one zip per tool, so both must be requested."""
-    asked: list[str] = []
+class _FakeMacMirror:
+    """A stand-in for the macOS build host: a redirect, the zip, its checksum.
 
-    def fake_download(url: str, dest: Path, timeout: float = 600.0) -> Path:
-        tool = "ffprobe" if "ffprobe" in url else "ffmpeg"
-        asked.append(tool)
+    evermeet.cx removed the download API the bootstrap used (410 Gone, "API
+    endpoint removed due to exorbitant abuse"), and it only ever served Intel
+    builds. The mirror here behaves like ffmpeg.martin-riedl.de: a stable
+    "latest" link per CPU and tool that redirects to a versioned file, with
+    the SHA-256 published beside it.
+    """
+
+    def __init__(self, bad_digest: bool = False, no_digest: bool = False) -> None:
+        self.files: dict[str, bytes] = {}
+        self.asked: list[str] = []
+        self.bad_digest = bad_digest
+        self.no_digest = no_digest
+
+    def resolve(self, url: str) -> str:
+        self.asked.append(url)
+        return url.replace("/redirect/latest/", "/download/").replace(
+            "/release/", "/123_9.1/")
+
+    def download(self, url: str, dest: Path, timeout: float = 600.0) -> Path:
+        tool = url.rsplit("/", 1)[-1].removesuffix(".zip")
         _macos_zip(dest, tool)
+        self.files[url] = dest.read_bytes()
         return dest
 
-    monkeypatch.setattr(binaries, "_download_file", fake_download)
+    def fetch_text(self, url: str) -> str:
+        import hashlib
+
+        if self.no_digest:
+            raise DependencyError("404", code="health.download_failed", fix="retry")
+        digest = hashlib.sha256(self.files[url.removesuffix(".sha256")]).hexdigest()
+        if self.bad_digest:
+            digest = "0" * 64
+        name = url.rsplit("/", 1)[-1].removesuffix(".sha256")
+        return f"{digest}  {name}\n"
+
+
+def _use_mirror(monkeypatch, mirror: _FakeMacMirror, machine: str = "arm64") -> None:
+    monkeypatch.setattr(binaries, "_download_file", mirror.download)
+    monkeypatch.setattr(binaries, "_resolve_redirect", mirror.resolve, raising=False)
+    monkeypatch.setattr(binaries, "_fetch_text", mirror.fetch_text, raising=False)
+    monkeypatch.setattr(binaries.platform, "machine", lambda: machine)
+
+
+@pytest.mark.parametrize(("machine", "arch"), [("arm64", "arm64"), ("x86_64", "amd64")])
+def test_macos_asks_for_the_build_for_this_cpu(bin_dir, monkeypatch, machine, arch) -> None:
+    mirror = _FakeMacMirror()
+    _use_mirror(monkeypatch, mirror, machine)
+
     ffmpeg, ffprobe = binaries._bootstrap_ffmpeg_macos(bin_dir)
 
-    assert asked == ["ffmpeg", "ffprobe"]
+    assert [u.rsplit("/", 1)[-1] for u in mirror.asked] == ["ffmpeg.zip", "ffprobe.zip"]
+    assert all(f"/macos/{arch}/" in u for u in mirror.asked), mirror.asked
+    assert all("evermeet.cx" not in u for u in mirror.asked)
     assert ffmpeg.is_file() and ffprobe.is_file()
     assert not list(bin_dir.glob("*.zip")), "the zips were left behind"
     if sys.platform != "win32":
         assert ffmpeg.stat().st_mode & 0o111, "ffmpeg is not executable"
+
+
+def test_a_macos_build_that_fails_its_checksum_is_not_installed(bin_dir, monkeypatch) -> None:
+    _use_mirror(monkeypatch, _FakeMacMirror(bad_digest=True))
+
+    with pytest.raises(DependencyError) as exc:
+        binaries._bootstrap_ffmpeg_macos(bin_dir)
+
+    assert exc.value.code == "health.checksum_mismatch"
+    assert exc.value.fix
+    assert not (bin_dir / "ffmpeg").exists()
+    assert not list(bin_dir.glob("*.zip"))
+
+
+def test_a_macos_build_without_a_checksum_is_not_installed(bin_dir, monkeypatch) -> None:
+    """No published digest is not a pass: nothing unverified gets installed."""
+    _use_mirror(monkeypatch, _FakeMacMirror(no_digest=True))
+
+    with pytest.raises(DependencyError) as exc:
+        binaries._bootstrap_ffmpeg_macos(bin_dir)
+
+    assert exc.value.code == "health.checksum_unavailable"
+    assert exc.value.fix
+    assert not (bin_dir / "ffmpeg").exists()
+    assert not list(bin_dir.glob("*.zip"))
+
+
+def test_an_unknown_mac_cpu_says_so(bin_dir, monkeypatch) -> None:
+    _use_mirror(monkeypatch, _FakeMacMirror(), machine="ppc")
+    with pytest.raises(DependencyError) as exc:
+        binaries._bootstrap_ffmpeg_macos(bin_dir)
+    assert exc.value.code == "health.unsupported_platform"
+    assert "brew install ffmpeg" in exc.value.fix
 
 
 def test_every_extracted_linux_binary_is_asked_to_be_executable(

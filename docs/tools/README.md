@@ -1,6 +1,6 @@
 # MCP tool reference
 
-All 39 tools exposed by the `watch-skill` MCP server
+All 43 tools exposed by the `watch-skill` MCP server
 (`src/watch_skill/surfaces/mcp/server.py`), with parameters, defaults, and
 what comes back. Every tool has a REST twin — the mapping table is at the
 bottom.
@@ -100,6 +100,25 @@ Zoom into one specific moment of an indexed video ("what happens at
 | `window` | float | `10.0` | Seconds of context around the timestamp |
 
 Returns dense frames + transcript + OCR within the window.
+
+### `contact_sheet`
+
+See a whole indexed video, or a range of it, at a glance: scan for a scene
+before `get_moment`, or see every frame when the image cap would otherwise
+show twelve.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `video` | str | required | `video_id` or original source |
+| `start` | str | `""` | Range start; empty means the beginning |
+| `end` | str | `""` | Range end; empty means the end |
+| `columns` | int | `4` | Cells per row, 1–8 |
+| `rows` | int | `4` | Rows per sheet, 1–8 |
+
+Returns one grid image per `columns × rows` frames, in time order, every
+cell labelled `MM:SS.s`. A label is a valid `get_moment` timestamp as
+printed. A frame that cannot be read keeps its cell, marked `(unreadable)`.
+An empty range is an `index.no_frames` error, not an empty answer.
 
 ## Across the whole index
 
@@ -286,6 +305,57 @@ with an actionable critique, plus a combined 0-100 score and verdict.
 |---|---|---|---|
 | `video` | str | required | `video_id` or original source |
 | `seconds` | float | `15.0` | Opening window to score |
+
+### `extract_writeup`
+
+A document to hand over, built from the index: every step is a detected
+chapter, every quote a transcript line, every frame a kept frame, each with
+its timestamp. No model writes any of it, so any line can be checked.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `video` | str | required | `video_id` or original source |
+| `kind` | str | `notes` | `how-to`, `sop`, `pr-description` or `notes` |
+
+Each kind states its own limits. A `pr-description` calls the recording
+evidence of what appeared on screen, never proof that the change works.
+
+## AREC interchange
+
+[AREC 1.4](https://arecformat.org/spec) is an open Markdown format for
+agent-readable recordings, published under CC0. Exporting lets agents that
+already read AREC use a watched video as it is; importing lets their
+recordings join this index.
+
+### `export_arec`
+
+Write an AREC 1.4 bundle for an indexed video: `recording.arec`, a
+byte-identical `recording.md`, `manifest.json` with SHA-256 hashes,
+`transcript.json`, and the frames under `frames/`, referenced by relative
+path. `Capture gaps` lists what a sampled video cannot hold (pointer
+telemetry, browser diagnostics) and every stretch with no kept frame. A local
+source is named by file name only, and credential-like URL parameters are
+dropped. Nothing is uploaded.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `video` | str | required | `video_id` or original source |
+| `out_dir` | str | `""` | Bundle directory; empty means `<data_dir>/arec/<video_id>` |
+
+### `import_arec`
+
+Index an AREC document or bundle from disk, so `ask_video`, `search_videos`
+and `get_moment` work on it. The reader is lenient, as the spec requires: it
+never rejects a document, and reports what it could not use as `warnings`.
+Diagnostics sections are not read at all. Frames come only from relative
+paths inside the bundle; remote frame URLs are counted, never fetched.
+Key-moment captions are indexed as `[key moment] ...` so they are never
+mistaken for speech. The document's bytes are its identity, so editing the
+file makes the import stale.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `path` | str | required | A `.arec` file, or a directory holding `recording.arec` |
 
 ## Batch & sharing
 
@@ -553,6 +623,10 @@ every tool for non-MCP agents:
 | `get_evidence` | `GET /v1/verify/{run_id}` |
 | `ask_video` | `POST /v1/answer` (full Answer payload; `POST /v1/ask` is raw retrieval) |
 | `get_moment` | `GET /v1/videos/{video}/moment` |
+| `contact_sheet` | `GET /v1/videos/{video}/contact-sheet` |
+| `extract_writeup` | `GET /v1/videos/{video}/writeup?kind=` |
+| `export_arec` | `POST /v1/videos/{video}/arec` |
+| `import_arec` | `POST /v1/arec/import` |
 | `search_videos` | `GET /v1/search?q=` |
 | `list_videos` | `GET /v1/videos` |
 | `capture` | `POST /v1/capture` |

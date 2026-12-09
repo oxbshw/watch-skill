@@ -49,6 +49,7 @@ cases), `<data_dir>/health.jsonl` (incident log),
 | `WATCHSKILL_FRAME_WIDTH` | int | `512` | Extracted frame width in pixels. Higher = sharper OCR, more tokens per frame if sent to a vision model. |
 | `WATCHSKILL_FRAME_CAP` | int | `100` | Hard cap on frames per analysis, regardless of duration. |
 | `WATCHSKILL_MAX_FPS` | float | `2.0` | Universal sampling-rate ceiling; even focused mode never samples denser than this. |
+| `WATCHSKILL_COVERAGE_MAX_GAP_SECONDS` | float | `20.0` | Longest stretch a scan may leave without a sampled frame. The window is cut into slices half this wide and each gets a frame, so fast-cut sections cannot spend the whole budget. Stretches the frame budget still cannot reach are listed in the report as coverage gaps, with the scene cuts inside them. `0` turns the guarantee off. |
 | `WATCHSKILL_PHASH_DISTANCE` | int | `6` | Max Hamming distance between perceptual hashes for two frames to count as near-duplicates (and be deduplicated). Lower = keep more similar frames. |
 | `WATCHSKILL_OCR_ENABLED` | bool | `true` | Run OCR on kept frames. Per-script recognition models (Arabic, Cyrillic, Korean, …) auto-download on first use. |
 
@@ -69,6 +70,15 @@ All keys are optional. With none set, Watch Skill runs local-only: captions,
 local Whisper, local OCR, local embeddings. Vision-dependent features (scene
 descriptions, the answer verify pass, THE LOOP's critic) need at least one
 provider — cloud or a local Ollama.
+
+When the configured provider has no key, answers and critiques use a vision
+model already pulled into a local Ollama, if one is there, without any setup.
+Index-time scene descriptions do not: they stay on the configured provider,
+so a watch never slows down onto a CPU model unasked.
+
+| Variable | Type | Default | Effect |
+|---|---|---|---|
+| `WATCHSKILL_VISION_LOCAL_FALLBACK` | bool | `true` | Use a local Ollama vision model when the configured provider has no key. Nothing is downloaded, installed or started: the server must already be answering and the model already pulled. A model must report the `vision` capability (or, on an Ollama too old to report capabilities, belong to a known vision family) — text-only models are never picked. Asks the policy first, so `allow_local_models=false` turns it off too. `execution_plan` and `doctor` name the model that will answer. |
 
 The agent client and model provider are independent. Configure the provider
 whose key you already use; all skills, MCP clients, framework adapters, and
@@ -183,6 +193,10 @@ pass `--cheap-model` / `--strong-model` rather than waiting for a release.
 | `WATCHSKILL_RESPONSE_FRAME_CAP` | int | `12` | Max image blocks per MCP or REST response (frames beyond the cap are evenly sampled, first and last kept). |
 | `WATCHSKILL_MCP_INLINE_UI` | bool | `false` | Attach the viewer page to MCP results as a `ui://` resource. Clients that render it (Goose, LibreChat, mcp-ui inspectors) show a scrubbable timeline inline; the rest ignore the block. Off by default — it is a large payload most clients cannot use yet. Text stays the first block, so turning it on never changes what a non-rendering client sees. |
 | `WATCHSKILL_API_BEARER_TOKEN` | secret | unset | Bearer token for the REST API. Unset = local only: the API refuses to bind to a non-loopback host without it (`config.public_bind_no_token`). |
+| `WATCHSKILL_SELF_REPAIR` | bool | `true` | Let `doctor` install or update ffmpeg, yt-dlp, and deno, and let a download that hits yt-dlp extractor breakage update yt-dlp and retry. Off, every surface only checks and reports, and breakage fails with `acquire.ytdlp_breakage` telling you to update by hand — for machines where nothing may install itself. An explicit `--fix`, `fix=true`, still wins. |
+| `WATCHSKILL_MCP_FOREGROUND_WAIT_SECONDS` | float | `900.0` | How long a foreground `watch_video` call waits before handing back `{"status": "still_running", "job_id": ...}` for the agent to poll with `get_status`. A client's tool-call timeout otherwise killed long videos mid-run. `0` waits forever. |
+| `WATCHSKILL_WARMUP_BUDGET_SECONDS` | float | `20.0` | Time the servers spend importing the native perception stack (OpenCV, RapidOCR, faster-whisper) on the main thread at start-up. On Windows, the first import of these on a worker thread could deadlock. `0` skips the warm-up. |
+| `WATCHSKILL_EMBEDDING_IDLE_SECONDS` | float | `300.0` | Release the embedding model after this long without a search or index write and load it again on the next one; it is most of a server's memory (~100 MB idle instead of ~680 MB). `0` keeps it loaded. |
 
 ### Read outside the settings object
 
@@ -224,6 +238,7 @@ the output for the calling agent.
 | `--out-dir` | path | temp dir | Working directory for intermediate files. |
 | `--no-cache` | flag | off | Bypass the download cache. |
 | `--index/--no-index` | flag | `--index` | Persist the result to the searchable index (enables `ask`/`search` later). |
+| `--quiet`, `-q` | flag | off | No progress lines. Progress goes to stderr, one line per phase, so stdout is the report alone either way. |
 
 ### `watch-skill ask VIDEO QUESTION`
 
@@ -256,14 +271,51 @@ Run the REST API (FastAPI; OpenAPI spec at `/openapi.json`).
 | `--host` | str | `127.0.0.1` | Bind host. Non-loopback binds require `WATCHSKILL_API_BEARER_TOKEN`. |
 | `--port` | int | `8748` | Bind port. |
 
+### `watch-skill contact-sheet VIDEO`
+
+Time-labelled frame grids of an indexed video, one JPEG per sheet, written
+under `<data_dir>/frames/<video_id>/sheets/`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--start` | time | none | Range start. |
+| `--end` | time | none | Range end. |
+| `--columns` | int | `4` | Cells per row, 1–8. |
+| `--rows` | int | `4` | Rows per sheet, 1–8. |
+| `--json` | flag | off | Emit the sheet list (paths and timestamps) as JSON. |
+
 ### `watch-skill doctor`
 
 Check (and self-heal) dependencies: ffmpeg, yt-dlp, deno, disk, GPU, API keys.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
-| `--fix/--no-fix` | flag | `--fix` | Auto-remediate fixable issues (install ffmpeg/yt-dlp/deno, self-update stale yt-dlp). |
+| `--fix/--no-fix` | flag | `WATCHSKILL_SELF_REPAIR` (on) | Auto-remediate fixable issues (install ffmpeg/yt-dlp/deno, self-update stale yt-dlp). |
 | `--json` | flag | off | Emit machine-readable JSON to stdout. Exit code 1 when any check fails. |
+
+### `watch-skill writeup VIDEO`
+
+A how-to, SOP, PR description or notes document built from the index, every
+line timestamped.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--kind` | str | `how-to` | `how-to`, `sop`, `pr-description` or `notes`. |
+| `--write` | path | none | Write the Markdown to this file instead of printing it. |
+
+### `watch-skill export-arec VIDEO`
+
+Write an AREC 1.4 bundle (`recording.arec`, frames, `manifest.json`,
+`transcript.json`) for an indexed video and print where it went.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--out` | path | `<data_dir>/arec/<video_id>` | Bundle directory. |
+
+### `watch-skill import-arec PATH`
+
+Index a local `.arec` file, or a bundle directory holding `recording.arec`,
+so `ask`, `search` and the MCP tools work on it. Reads from disk only.
 
 ### `watch-skill forget VIDEO`
 

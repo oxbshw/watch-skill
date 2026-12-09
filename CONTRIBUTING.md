@@ -69,7 +69,7 @@ together, and `tests/test_python_version_policy.py` fails until they agree.
 4. **Windows is a first-class target.** Use `pathlib` everywhere; assume
    paths contain spaces (the test suite runs inside directories with spaces
    on purpose). If a dependency won't install cleanly on Windows, find an
-   alternative and log the swap in `docs/DECISIONS.md` — don't silently
+   alternative and say why in the commit message — don't silently
    degrade a feature.
 5. **Every public function has type hints and a docstring; no function over
    ~60 lines.**
