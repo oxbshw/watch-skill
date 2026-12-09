@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-07-23",
+  "as_of": "2026-12-10",
   "unit": "USD per million input tokens",
   "note": "Deliberately conservative (over-estimates) - these feed the cost guard and the stats --cost estimate, not billing. Audit trail: update this file, not code, when a provider reprices; the date above must move with any edit.",
   "usd_per_mtok": {
